@@ -131,6 +131,17 @@
     <div><h2 id="fausto-heading">Fausto.IA</h2><p>Asistente del carrito</p></div>
     <button type="button" id="fausto-close" class="icon-button" aria-label="Cerrar Fausto.IA"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
   </header>
+  <div class="fausto-practice-toolbar">
+    <label class="fausto-practice-toggle"><input id="fausto-practice-toggle" type="checkbox"> Modo práctica 5.3</label>
+    <label id="fausto-provider-label" hidden>Proveedor
+      <select id="fausto-provider">
+        <option value="gemini">Gemini</option>
+        <option value="groq">Groq</option>
+        <option value="openai">OpenAI · Luna</option>
+        <option value="local">Texto local</option>
+      </select>
+    </label>
+  </div>
   <div class="fausto-chat" id="fausto-chat">
     <div class="fausto-messages" id="fausto-messages" role="log" aria-label="Conversación" aria-live="polite">
       <p class="fausto-message">Dime qué quieres que haga el carrito. Puedes hablarme o escribir.</p>
@@ -152,6 +163,15 @@
       </div>
     </form>
   </div>
+  <section id="fausto-practice-panel" class="fausto-confirmation fausto-practice-panel" hidden aria-label="Simulador de voz">
+    <div><strong id="fausto-practice-state" role="status">Desarmado</strong><span id="fausto-practice-meta"></span></div>
+    <p id="fausto-practice-proposal" hidden></p>
+    <div class="fausto-confirmation-actions">
+      <button type="button" id="fausto-practice-arm" class="btn btn-outline-soft" aria-pressed="false">Habilitar simulación</button>
+      <button type="button" id="fausto-practice-cancel" class="btn btn-outline-soft" disabled>Cancelar</button>
+      <button type="button" id="fausto-practice-confirm" class="btn btn-mint" disabled>Confirmar</button>
+    </div>
+  </section>
   <p id="fausto-status" class="fausto-status" role="status"></p>
   <form id="fausto-form" class="fausto-composer">
     <textarea id="fausto-input" rows="1" maxlength="500" placeholder="Escribe una instrucción…" aria-label="Instrucción para Fausto.IA"></textarea>
@@ -161,7 +181,7 @@
     <button id="fausto-send" class="btn btn-mint" type="submit" aria-label="Enviar instrucción" title="Enviar"><svg aria-hidden="true"><use href="#icon-send"/></svg></button>
   </form>
   <footer class="fausto-footer">
-    <span>Micrófono · pulsa o mantén pulsado</span>
+    <span id="fausto-mic-note">Micrófono · audio enviado al proveedor de IA</span>
     <button id="fausto-stop" class="btn stop-button fausto-stop" type="button">Detener</button>
   </footer>
   <audio id="fausto-opening-sound" src="./assets/audio/fausto-apertura.mp3" preload="auto" hidden></audio>

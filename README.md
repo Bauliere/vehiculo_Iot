@@ -38,6 +38,48 @@ La configuración `EXHIBITION_ASSIGNED_UNIT_IDS` permite ofrecer unidades concre
 
 ## Estructura
 
+### Práctica 5.3 en Fausto.IA
+
+Inicia sesión con el comprador, abre **Fausto.IA** y activa **Modo práctica 5.3**.
+Graba hasta ocho segundos o escribe una instrucción. El audio se envía al proveedor
+elegido. La transcripción, el código del catálogo y la latencia aparecen antes de
+confirmar. Pulsa **Habilitar simulación** y **Confirmar** para simular un solo pulso
+de 500 a 1000 ms. **Cancelar** descarta la propuesta. **Detener** funciona directamente
+en el simulador y desarma. Si cambias de proveedor, ocultas la página o falla la
+interpretación, habilita de nuevo la simulación.
+
+Usa «A ver, este… hazte un poquito a la derecha» o «Haz lo contrario de ir hacia
+delante» para probar frases naturales. «No avances» y «Avanza y luego gira»
+deben quedar sin propuesta válida. El modo práctica usa el mismo endpoint REST
+autenticado de Fausto para interpretar y validar el catálogo. La confirmación
+solo cambia el estado del simulador y el registro del chat.
+Si el proveedor está indisponible, elige **Texto local** para practicar con un
+conjunto de frases de ejemplo y consultar el código mediante REST.
+
+En EC2 se configura el proveedor en `.env`, según `.env.example`. El modo
+habitual usa `FAUSTO_PROVIDER`; el modo práctica ofrece Gemini, Groq u OpenAI.
+Gemini acepta el WAV directamente. Groq usa Whisper y el chat configurado.
+OpenAI usa GPT-Transcribe y GPT-6 Luna. ChatGPT Pro y la facturación de la API
+se administran por separado. El servidor valida formato, duración y salida del
+modelo y limita peticiones. Las claves permanecen en EC2. Un 429 se informa
+para que el usuario pueda elegir otro proveedor manualmente.
+
+**Actualizar EC2.** Descarga el ZIP de la rama publicada y extrae el código a
+`%TEMP%` desde PowerShell de tu servidor. Ejecuta `tools\actualizar_ec2_5_3.ps1`
+del ZIP como administrador. El script actualiza cuatro archivos Python, respalda
+los originales, reinicia `VehiculoIoT-API` y comprueba que la API responda con
+la nueva opción y que RDS siga disponible. Conserva el `.env` instalado.
+
+```powershell
+$fausto53 = Join-Path $env:TEMP ('fausto53-' + (Get-Date -Format yyyyMMdd-HHmmss))
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/Bauliere/vehiculo_Iot/archive/refs/heads/main.zip' -OutFile "$fausto53.zip" -ErrorAction Stop
+Expand-Archive -LiteralPath "$fausto53.zip" -DestinationPath $fausto53 -ErrorAction Stop
+Unblock-File -LiteralPath "$fausto53\vehiculo_Iot-main\tools\actualizar_ec2_5_3.ps1"
+& "$fausto53\vehiculo_Iot-main\tools\actualizar_ec2_5_3.ps1"
+```
+
+### Archivos principales
+
 | Ruta | Contenido |
 |---|---|
 | `docs/index.html` | Navegación y vistas integradas, incluido el catálogo de exhibición |

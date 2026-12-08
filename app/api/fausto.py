@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Path, Request
 from pydantic import ValidationError
 
 from app.errors import ApiError
+from app.async_db import run_db
 from app.security import require_admin, require_control
 from app.services.fausto_service import FaustoInput, MAX_BODY_BYTES
 
@@ -22,6 +23,8 @@ control_access = [Depends(require_control)]
             "texto": {"type": "string"},
             "audio": {"type": "string", "description": "Grabación en Base64."},
             "mime": {"type": "string"},
+            "practica": {"type": "boolean", "description": "Devuelve una propuesta sin crear un plan ejecutable."},
+            "proveedor": {"enum": ["gemini", "groq", "openai"]},
         }},
         "example": {"texto": "Avanza 10 segundos y luego gira a la derecha"},
     }}}},
@@ -38,7 +41,18 @@ async def interpret(request: Request, id_vehiculo: VehicleId):
         raise ApiError(422, "Envía una instrucción de hasta 500 caracteres o una grabación válida.") from None
     client = request.client.host if request.client else ""
     actor = getattr(request.state, "commercial_actor", None)
-    return await request.app.state.runtime.fausto.interpret(id_vehiculo, source, client, scope=actor.digest if actor else None)
+    runtime = request.app.state.runtime
+    quota_key = f"cuenta:{actor.account_id}" if actor and actor.account_id else client
+    result = await runtime.fausto.interpret(id_vehiculo, source, quota_key, scope=actor.digest if actor else None)
+    if source.practica:
+        result["codigo"] = None
+        if result["valido"]:
+            commands = await run_db(runtime.catalog.commands, id_vehiculo)
+            command = next((row for row in commands if row["activo"] and row["nombre"] == result["comando"]), None)
+            if command is None:
+                raise ApiError(422, "El comando interpretado no está activo en el catálogo de la unidad.")
+            result["codigo"] = str(command["codigo"])
+    return result
 
 
 @router.post("/{plan_id}/ejecutar", status_code=202, summary="Ejecutar un plan de movimiento",

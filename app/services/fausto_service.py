@@ -3,13 +3,16 @@
 import asyncio
 import base64
 import binascii
+import io
 import json
 import logging
 import re
 import secrets
 import ssl
+import struct
 import time
 import unicodedata
+import wave
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
@@ -24,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.async_db import run_db
 from app.errors import ApiError
 from app.models.api import CommandCode, Name80, PositiveId, Text255
+from app.services.fausto_providers import TranscribeThenInterpret
 
 Command = Literal["AVANZAR", "RETROCEDER", "GIRAR_IZQUIERDA", "GIRAR_DERECHA",
                   "SUBIR_CAJA", "BAJAR_CAJA", "ALTERNAR_LUCES", "ALTERNAR_SONIDO", "DETENER"]
@@ -48,6 +52,9 @@ Entiende el español informal de México: "oye no seas malito, muévete tantito 
 delante" significa AVANZAR. "Muévete durante 10 segundos y luego gira a la derecha"
 significa AVANZAR 10000 ms y después GIRAR_DERECHA 500 ms.
 El avance es la dirección por defecto de "muévete" si no pide otra dirección.
+Interpreta "a ver, este… hazte un poquito a la derecha" como GIRAR_DERECHA
+y "haz lo contrario de ir hacia delante" como RETROCEDER. Una orden de hacer
+lo contrario de un único movimiento reversible identifica el movimiento inverso.
 Para un toque, "tantito" o un comando sin tiempo usa 500 ms. Convierte segundos
 a milisegundos enteros. Máximo 6 pasos, 10000 ms por paso y 20000 ms en total.
 Para tiempos mayores, bucles, movimiento indefinido o recorridos por distancia,
@@ -83,17 +90,28 @@ movimiento o cualquier otro mensaje, cambio_catalogo es null.
 Devuelve respuesta breve, transcripcion (vacía para texto), pasos y cambio_catalogo.
 """.strip()
 
+PRACTICE_RULES = """
+Para esta práctica prevalecen estas reglas: devuelve cero o un paso, sin cambios
+de catálogo. Rechaza preguntas, negaciones de movimiento, pausas, órdenes múltiples
+y duraciones explícitas fuera de 500 a 1000 ms. Propón 500 ms para acciones sin
+duración, incluso luces y sonido, y 0 ms para DETENER. Describe solo la propuesta.
+""".strip()
+
 
 class FaustoInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     texto: str | None = Field(default=None, min_length=1, max_length=500)
     audio: str | None = Field(default=None, min_length=1, max_length=MAX_AUDIO_BASE64)
     mime: Literal["audio/webm", "audio/m4a", "audio/ogg", "audio/wav"] | None = None
+    practica: bool = Field(default=False, strict=True)
+    proveedor: Literal["gemini", "groq", "openai"] | None = None
 
     @model_validator(mode="after")
     def check_source(self):
         if (self.texto is None) == (self.audio is None) or (self.mime is None) != (self.audio is None):
             raise ValueError("Envía texto o una grabación con su formato.")
+        if self.proveedor and not self.practica:
+            raise ValueError("El proveedor solo se elige en la práctica.")
         if self.audio:
             try:
                 data = base64.b64decode(self.audio, validate=True)
@@ -182,14 +200,14 @@ class GeminiInterpreter:
     def __init__(self, settings):
         self.settings = settings
 
-    def interpret(self, source):
+    def interpret(self, source, instructions=INSTRUCTIONS):
         modality = "audio" if source.audio else "texto"
         parts = [{"text": source.texto}] if source.texto else [
             {"text": "Interpreta la solicitud hablada en el siguiente audio."},
             {"inlineData": {"mimeType": source.mime, "data": source.audio}},
         ]
         payload = {
-            "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+            "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {
                 "temperature": 0,
@@ -332,7 +350,16 @@ def fixed_interpretation(text, *, transcripcion=""):
     """Resuelve órdenes directas sin inferir un estado físico ni mover por la broma."""
     phrase = normalized_name(text).strip(" .,!¡")
     phrase = re.sub(r"^(?:oye,? )?(?:fausto,? )?", "", phrase)
+    phrase = re.sub(r"^(?:a ver|aver)\b[ ,.…]*(?:este\b[ ,.…]*)?", "", phrase)
     phrase = re.sub(r",? por favor$", "", phrase)
+    informal = {
+        "hazte un poquito a la derecha": "gira a la derecha",
+        "hazte un poquito a la izquierda": "gira a la izquierda",
+        "haz lo contrario de ir hacia delante": "retrocede",
+        "haz lo contrario de ir hacia adelante": "retrocede",
+        "haz lo contrario de ir hacia atras": "avanza",
+    }
+    phrase = informal.get(phrase, phrase)
     if re.fullmatch(
         r"(?:(?:mata|elimina|derrota|vence) (?:al |a )?|acaba con (?:el )?)(?:jefe final )?pancho(?: del juego)?",
         phrase,
@@ -375,11 +402,54 @@ def fixed_interpretation(text, *, transcripcion=""):
     )
 
 
+def verify_practice_audio(source):
+    if not source.audio:
+        return
+    if source.mime != "audio/wav" or len(source.audio) > 350_000:
+        raise ApiError(422, "Graba hasta ocho segundos en formato WAV.")
+    try:
+        with wave.open(io.BytesIO(base64.b64decode(source.audio)), "rb") as recording:
+            frames = recording.getnframes()
+            if (recording.getframerate(), recording.getnchannels(), recording.getsampwidth()) != (16000, 1, 2):
+                raise ValueError("Formato WAV incompatible")
+            if not 0 < frames <= 128000:
+                raise ValueError("Duración WAV inválida")
+            pcm = recording.readframes(frames)
+            if len(pcm) != frames * 2:
+                raise ValueError("Duración WAV inválida")
+    except (EOFError, ValueError, wave.Error):
+        raise ApiError(422, "La grabación no es un WAV válido de hasta ocho segundos.") from None
+    if not any(abs(sample) >= 394 for sample, in struct.iter_unpack("<h", pcm)):
+        raise ApiError(422, "No se detectó voz suficiente en la grabación.")
+
+
+def practice_response(result, transcript, provider):
+    steps = result.pasos
+    phrase = normalized_name(transcript)
+    phrase = re.sub(r"\bno seas malito\b", "", phrase)
+    blocked = re.search(r"\b(?:no|ni|nunca|y|luego|despues|tambien|mientras)\b", phrase)
+    step = steps[0] if transcript and not blocked and len(steps) == 1 and not result.cambio_catalogo else None
+    duration = step.duracion_ms if step else 0
+    if step and step.auxiliar and duration == 0:
+        duration = 500
+    valid = bool(step and (step.comando == "DETENER" or 500 <= duration <= 1000))
+    return {
+        "valido": valid, "transcripcion": transcript, "proveedor": provider,
+        "comando": step.comando if valid else None, "duracion_ms": duration if valid else 0,
+        "respuesta": "Propuesta lista." if valid else "Pide un solo movimiento claro de 500 a 1000 ms.",
+    }
+
+
 class FaustoService:
     def __init__(self, settings, demos):
         self.settings = settings
         self.demos = demos
         self.gemini = GeminiInterpreter(settings)
+        self.providers = {
+            "gemini": self.gemini,
+            "groq": TranscribeThenInterpret("groq", settings, Interpretation),
+            "openai": TranscribeThenInterpret("openai", settings, Interpretation),
+        }
         self.plans = {}
         self.calls = deque()
         self.day: date | None = None
@@ -387,8 +457,8 @@ class FaustoService:
         self.in_flight = 0
 
     def take_quota(self, client, *, provider):
-        if provider and not self.settings.gemini_api_key.get_secret_value():
-            raise ApiError(503, "Fausto.IA aún no tiene una clave de Gemini configurada en AWS.")
+        if provider and not getattr(self.settings, provider + "_api_key").get_secret_value():
+            raise ApiError(503, f"El proveedor {provider} todavía no tiene una clave configurada en AWS.")
         now = time.monotonic()
         while self.calls and now - self.calls[0][0] >= 60:
             self.calls.popleft()
@@ -403,16 +473,28 @@ class FaustoService:
             self.used += 1
 
     async def interpret(self, vehicle_id, source, client, *, scope=None):
+        if source.practica:
+            verify_practice_audio(source)
+        provider = source.proveedor or self.settings.fausto_provider
         result = fixed_interpretation(source.texto) if source.texto else None
-        self.take_quota(client, provider=result is None)
+        resolved_by = "local" if result is not None else provider
+        self.take_quota(client, provider=None if result is not None else provider)
         if result is None:
             self.in_flight += 1
+            adapter = self.providers[provider]
+            instructions = f"{INSTRUCTIONS}\n\n{PRACTICE_RULES}" if source.practica else INSTRUCTIONS
             # Conserva el cupo hasta que termina la petición, aunque el navegador se desconecte.
-            job = asyncio.create_task(asyncio.to_thread(self.gemini.interpret, source))
+            if provider == "gemini":
+                args = (source, instructions) if source.practica else (source,)
+            else:
+                args = (source, instructions, fixed_interpretation)
+            job = asyncio.create_task(asyncio.to_thread(adapter.interpret, *args))
             job.add_done_callback(self.finish_request)
             result = await asyncio.shield(job)
             if source.audio and result.transcripcion:
                 result = fixed_interpretation(result.transcripcion, transcripcion=result.transcripcion) or result
+        if source.practica:
+            return practice_response(result, source.texto or result.transcripcion.strip(), resolved_by)
         now = time.monotonic()
         self.plans = {key: value for key, value in self.plans.items() if value.expires > now}
         response = result.model_dump()

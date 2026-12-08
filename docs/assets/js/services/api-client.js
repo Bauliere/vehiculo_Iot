@@ -107,7 +107,7 @@ export class ApiClient {
           throw new ApiError(data.detail, { status: response.status, code: 'HTTP', diagnostic: true });
         }
         if (showFaustoError && diagnostic && data.detail.length <= 240 &&
-            [413, 422, 424, 429, 502, 504].includes(response.status)) {
+            [413, 422, 424, 429, 502, 503, 504].includes(response.status)) {
           throw new ApiError(data.detail, { status: response.status, code: 'HTTP' });
         }
         throw httpError(response.status, diagnostic);

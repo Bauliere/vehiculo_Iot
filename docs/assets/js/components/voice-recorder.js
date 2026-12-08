@@ -83,9 +83,9 @@ export class VoiceRecorder {
     this.current = null;
   }
 
-  record() {
+  record({ limitMs = MAX_RECORDING_MS, finalizeAtLimit = false } = {}) {
     if (this.current) throw new Error('Ya hay una grabación abierta.');
-    const clip = { cancelled: false, stopRequested: false };
+    const clip = { cancelled: false, stopRequested: false, limitMs, finalizeAtLimit };
     this.current = clip;
     return this.capture(clip).finally(() => {
       clearInterval(clip.clock);
@@ -145,9 +145,9 @@ export class VoiceRecorder {
       const started = performance.now();
       clip.clock = setInterval(() => this.onUpdate(Math.floor((performance.now() - started) / 1000)), 250);
       clip.limit = setTimeout(() => {
-        clip.tooLong = true;
+        clip.tooLong = !clip.finalizeAtLimit;
         this.stop();
-      }, MAX_RECORDING_MS);
+      }, clip.limitMs);
     });
     if (clip.cancelled) return null;
     if (clip.tooLong) throw new Error('La grabación superó el límite de dos minutos. Graba una instrucción más corta.');

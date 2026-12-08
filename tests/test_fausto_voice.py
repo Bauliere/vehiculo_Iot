@@ -3,11 +3,13 @@ import io
 import json
 import unittest
 import wave
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from app.config import Settings
 from app.errors import ApiError
+from app.main import create_app
+from fastapi.testclient import TestClient
 from app.services.fausto_service import FaustoInput, GeminiInterpreter
 
 
@@ -59,3 +61,51 @@ class FaustoVoiceTests(unittest.TestCase):
             with self.assertRaisesRegex(ApiError, "tardó demasiado") as timeout:
                 self.interpreter.interpret(audio_source())
         self.assertEqual(timeout.exception.status_code, 504)
+
+    def test_practice_returns_only_a_simulation_proposal_with_catalog_code(self):
+        app = create_app(Settings(_env_file=None, api_control_key="c" * 40,
+                                  api_admin_key="a" * 40, gemini_api_key="fake"))
+        runtime = app.state.runtime
+        catalog = [
+            {"nombre": "GIRAR_DERECHA", "codigo": 41, "activo": 1},
+            {"nombre": "RETROCEDER", "codigo": 22, "activo": 1},
+            {"nombre": "AVANZAR", "codigo": 1, "activo": 1},
+        ]
+        runtime.catalog.commands = Mock(return_value=catalog)
+        runtime.fausto.gemini.interpret = Mock()
+        with TestClient(app) as client:
+            path = "/vehiculos/1/fausto/interpretar"
+            headers = {"X-API-Key": "c" * 40}
+            phrases = [
+                ("A ver, este… hazte un poquito a la derecha", "41"),
+                ("Haz lo contrario de ir hacia delante", "22"),
+                ("Avanza y luego gira a la derecha", None),
+                ("Avanza 2 segundos", None),
+            ]
+            for phrase, code in phrases:
+                with self.subTest(phrase=phrase):
+                    response = client.post(path, headers=headers, json={"texto": phrase, "practica": True})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()["codigo"], code)
+                    self.assertEqual(response.json()["valido"], code is not None)
+                    self.assertNotIn("plan_id", response.json())
+            self.assertEqual(runtime.fausto.plans, {})
+        runtime.fausto.gemini.interpret.assert_not_called()
+
+    def test_practice_voice_requires_bounded_wav_before_provider(self):
+        app = create_app(Settings(_env_file=None, api_control_key="c" * 40,
+                                  api_admin_key="a" * 40, gemini_api_key="fake"))
+        runtime = app.state.runtime
+        with TestClient(app) as client, patch("app.services.fausto_service.urlopen",
+                                               return_value=provider_answer(transcript="No avances")) as provider:
+            kwargs = {"headers": {"X-API-Key": "c" * 40}}
+            audio = audio_source().model_dump(exclude_none=True)
+            path = "/vehiculos/1/fausto/interpretar"
+            rejected = client.post(path, json={**audio, "mime": "audio/webm", "practica": True}, **kwargs)
+            self.assertEqual(rejected.status_code, 422)
+            provider.assert_not_called()
+            response = client.post(path, json={**audio, "practica": True}, **kwargs)
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(response.json()["valido"])
+            self.assertEqual(response.json()["transcripcion"], "No avances")
+            self.assertEqual(runtime.fausto.plans, {})

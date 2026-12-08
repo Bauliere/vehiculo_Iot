@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
     exhibition_assigned_unit_ids: str = Field(default="", pattern=r"^(?:[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9})*)?$")
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", pattern=r"^gemini-[a-z0-9.-]+$")
+    groq_api_key: SecretStr = SecretStr("")
+    groq_chat_model: str = "openai/gpt-oss-20b"
+    groq_stt_model: str = "whisper-large-v3-turbo"
+    openai_api_key: SecretStr = SecretStr("")
+    openai_model: str = "gpt-6-luna"
+    openai_stt_model: str = "gpt-transcribe"
+    fausto_provider: Literal["gemini", "groq", "openai"] = "gemini"
     fausto_daily_limit: int = Field(default=80, ge=1, le=10000)
 
     def validate_database(self):

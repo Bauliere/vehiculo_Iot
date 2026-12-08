@@ -1,5 +1,6 @@
 import { commandLabel } from '../domain/catalog.js';
 import { VoiceRecorder } from './voice-recorder.js';
+import { interpretLocalText, VoicePractice } from './voice-practice.js';
 
 const TERMINAL = new Set(['demo_fin', 'demo_cancelada', 'demo_error']);
 const HOLD_TO_TALK_MS = 260;
@@ -37,6 +38,20 @@ export class FaustoChat {
       this.mic.setAttribute('aria-label', recording ? 'Terminar grabación' : 'Grabar voz');
       this.get('clock').textContent = recording ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '';
     });
+    this.practice = new VoicePractice(id => this.get(id), {
+      interrupt: () => {
+        this.query?.abort();
+        this.voice.discard();
+        this.renderChange(null);
+        this.status('');
+        this.get('example').textContent = this.practice.enabled
+          ? 'A ver, este… hazte un poquito a la derecha'
+          : 'Avanza 10 segundos y luego gira a la derecha';
+        this.get('example').hidden = false;
+        this.updateInput();
+      },
+      log: message => this.addMessage(message),
+    });
   }
 
   get(id) { return this.document.getElementById('fausto-' + id); }
@@ -53,6 +68,7 @@ export class FaustoChat {
     this.stopping = false;
     this.status('');
     this.renderChange(null);
+    this.practice.reset();
     this.setRun(null);
     this.updateInput();
   }
@@ -72,6 +88,7 @@ export class FaustoChat {
       this.voice.discard();
       this.query?.abort();
       this.voiceGesture = null;
+      this.practice.reset();
       this.get('admin-key').value = '';
       this.setThinking(null);
       this.openButton.focus();
@@ -83,7 +100,7 @@ export class FaustoChat {
     this.get('form').addEventListener('submit', event => {
       event.preventDefault();
       const texto = this.input.value.trim();
-      if (!texto || this.busy()) return;
+      if (!texto || this.busy() || (this.practice.enabled && this.practice.running)) return;
       this.input.value = '';
       void this.interpret({ texto });
     });
@@ -112,6 +129,21 @@ export class FaustoChat {
     });
     this.get('dismiss').addEventListener('click', () => this.renderChange(null));
     this.get('stop').addEventListener('click', () => void this.halt());
+    this.document.addEventListener('visibilitychange', () => {
+      if (this.document.hidden && this.practice.enabled && this.dialog.open) {
+        this.query?.abort();
+        this.voice.discard();
+        this.practice.reset();
+      }
+    });
+    this.document.defaultView.addEventListener('offline', () => {
+      if (this.practice.enabled && this.dialog.open) {
+        this.query?.abort();
+        this.voice.discard();
+        this.practice.reset('Sin conexión');
+        this.status('Vuelve a habilitar la simulación cuando regrese la conexión.');
+      }
+    });
   }
 
   status(message) { this.get('status').textContent = message; }
@@ -125,7 +157,8 @@ export class FaustoChat {
 
   updateInput() {
     this.get('send').disabled = Boolean(this.busy());
-    this.mic.disabled = !this.voice.supported || Boolean(this.query || this.confirming);
+    this.mic.disabled = !this.voice.supported || Boolean(this.query || this.confirming) ||
+      (this.practice.enabled && this.practice.provider.value === 'local');
   }
 
   setEffects(effects) {
@@ -178,15 +211,21 @@ export class FaustoChat {
   }
 
   async record() {
-    if (this.busy()) return;
+    if (this.busy() || (this.practice.enabled && this.practice.running)) return;
     this.get('send').disabled = true;
-    this.status('Habla. Fausto envía la grabación tras 2,5 segundos de silencio. También puedes pulsar para enviar.');
+    const practice = this.practice.enabled;
+    if (practice) this.practice.cancel('Grabando');
+    this.status(practice ? 'Habla hasta 8 segundos. Pulsa el micrófono para finalizar.'
+      : 'Habla. Fausto envía la grabación tras 2,5 segundos de silencio. También puedes pulsar para enviar.');
     try {
-      const audio = await this.voice.record();
+      const audio = await this.voice.record(practice ? { limitMs: 8000, finalizeAtLimit: true } : undefined);
       if (audio && this.dialog.open) await this.interpret(audio);
     } catch (error) {
       const denied = ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'].includes(error.name);
-      if (this.dialog.open) this.status(denied ? 'El micrófono no está disponible. Revisa el permiso o escribe la orden.' : error.message);
+      if (this.dialog.open) {
+        if (practice && this.practice.enabled) this.practice.reset('Micrófono interrumpido');
+        this.status(denied ? 'El micrófono no está disponible. Revisa el permiso o escribe la orden.' : error.message);
+      }
     } finally {
       this.updateInput();
     }
@@ -196,6 +235,13 @@ export class FaustoChat {
     this.renderChange(null);
     this.status('');
     if (source.texto) this.addMessage(source.texto, true);
+    const practice = this.practice.enabled;
+    if (practice) {
+      if (this.practice.running) return;
+      this.practice.cancel('Interpretando');
+      source = { ...source, practica: true, proveedor: this.practice.provider.value };
+    }
+    const started = performance.now();
     const query = new AbortController();
     this.query = query;
     this.setThinking('working');
@@ -203,12 +249,18 @@ export class FaustoChat {
     this.updateInput();
     let result;
     try {
-      result = await this.api.interpretFausto(this.vehicleId, source, query.signal);
+      if (practice && source.proveedor === 'local') {
+        result = await interpretLocalText(source.texto, () => this.api.getCommands(this.vehicleId, { signal: query.signal }));
+        result.lectura_local = true;
+      } else {
+        result = await this.api.interpretFausto(this.vehicleId, source, query.signal);
+      }
+      if (practice && !query.signal.aborted) this.practice.propose(result, performance.now() - started);
     } catch (error) {
       if (query.signal.aborted) return;
-      const explanation = error.status === 404 || error.status === 503 ? 'Fausto.IA aún no está disponible en el servidor.'
-        : error.message;
-      this.status(explanation);
+      result = null;
+      if (practice) this.practice.reset(error.status ? `Error · HTTP ${error.status}` : 'Error de interpretación');
+      this.status(error.message || 'Fausto.IA no pudo interpretar la instrucción.');
     } finally {
       if (this.query === query) {
         this.query = null;
@@ -219,6 +271,7 @@ export class FaustoChat {
     if (!result || query.signal.aborted || !this.dialog.open) return;
     if (!source.texto && result.transcripcion) this.addMessage(result.transcripcion, true);
     if (result.respuesta) this.addMessage(result.respuesta);
+    if (practice) return;
     if (result.cambio_catalogo) this.renderChange(result);
     else if (Array.isArray(result.pasos) && result.pasos.length) {
       this.addMessage(result.pasos.map(stepLabel).join('\n'));
@@ -313,6 +366,13 @@ export class FaustoChat {
   }
 
   async halt() {
+    if (this.practice.enabled && !this.run) {
+      this.query?.abort();
+      this.voice.discard();
+      this.practice.reset('Detenido');
+      this.status('Simulación detenida.');
+      return;
+    }
     if (this.stopping) return;
     this.stopping = true;
     const planId = this.run;

@@ -151,6 +151,36 @@ html[data-pilot-fullscreen] .app-footer {
 
 .fausto-messages { display: grid; gap: 8px; }
 
+.fausto-practice-toolbar,
+.fausto-practice-toggle,
+#fausto-provider-label,
+.fausto-practice-panel > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fausto-practice-toolbar,
+.fausto-practice-panel > div:first-child {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.fausto-practice-toolbar { font-size: .82rem; color: var(--muted); }
+.fausto-practice-toolbar [hidden] { display: none; }
+.fausto-practice-toggle input { accent-color: var(--accent-strong); }
+#fausto-provider {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 6px;
+  background: var(--surface-deep);
+  color: var(--text);
+}
+
+.fausto-practice-panel { flex: none; }
+.fausto-practice-panel .fausto-confirmation-actions { flex-wrap: wrap; }
+#fausto-practice-meta { color: var(--muted); font-size: .76rem; }
+
 .fausto-message {
   width: fit-content;
   max-width: 93%;
