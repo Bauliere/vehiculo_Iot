@@ -57,7 +57,7 @@ export class TiltInput {
     const reading = interpretOrientation(this.relative, this.prior);
     this.prior = reading.name;
     const angles = this.relative;
-    this.read({ command: reading.name, neutral: reading.neutral, conflict: reading.kind === 'conflict',
+    this.read({ angles, command: reading.name, neutral: reading.neutral, conflict: reading.kind === 'conflict',
       text: angles ? 'Frente ' + Math.round(angles.pitch) + '° · Lado ' + Math.round(angles.roll) + '°' : reading.label }, sample.at);
   }
 

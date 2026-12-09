@@ -7,7 +7,7 @@
 <link rel="icon" href="./assets/images/favicon.ico" type="image/x-icon"><link rel="stylesheet" href="./assets/vendor/bootstrap.min.css"><link rel="stylesheet" href="./assets/css/styles.css">
 <link rel="stylesheet" href="./assets/vendor/iot-effects.css">
 <link rel="stylesheet" href="./assets/css/effects.css">
-<link rel="stylesheet" href="./assets/css/fausto.css"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=widget"><link rel="stylesheet" href="./assets/css/pilot.css"><script type="module" src="./assets/js/app.js?v=pilot"></script>
+<link rel="stylesheet" href="./assets/css/fausto.css"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=widget"><link rel="stylesheet" href="./assets/css/pilot.css?v=panel"><script type="module" src="./assets/js/app.js?v=pilot-panels"></script>
 </head>
 <body>
 <div id="slats-effect" aria-hidden="true"></div>
@@ -37,7 +37,6 @@
 <div class="brand-group"><button class="theme-button" id="theme-button" data-cursor-target type="button" aria-label="Cambiar paleta de colores" title="Cambiar paleta"><img src="./assets/images/fausto.png" alt="" width="48" height="48"><span id="fausto-effect" aria-hidden="true"></span><span class="visually-hidden" id="theme-name" role="status">Plata sobre negro</span></button><a class="brand" href="./" aria-label="Control IoT, inicio"><span class="rb-warp-shell"><span class="brand-text" data-warp-title>CONTROL / IoT</span><span class="rb-warp" aria-hidden="true"></span></span></a></div>
 <nav class="view-navigation" aria-label="Vistas de la aplicación"><span class="rb-flip-surface rb-flip-nav" data-flip-surface="nav" aria-hidden="true"></span><button type="button" data-cursor-target data-view-target="control" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8c5 0 7 13 3 13l-4-4H9l-4 4C1 20 3 7 8 7ZM7 10v4m-2-2h4m6-1h.1m3 3h.1M10 7V4h4"/></svg>Control</button><button type="button" data-cursor-target data-view-target="monitor"><svg aria-hidden="true"><use href="#icon-pulse"/></svg>Monitoreo</button><button type="button" data-view-target="admin" hidden><svg aria-hidden="true"><use href="#icon-fleet"/></svg><span id="admin-nav-label">Administración</span></button><button type="button" data-view-target="showroom" hidden><svg aria-hidden="true"><use href="#icon-catalog"/></svg>Catálogo</button></nav>
 <div class="header-tools">
-<button class="icon-button" id="pilot-open" type="button" aria-label="Gestos y sensores" title="Gestos y sensores" aria-controls="pilot-dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4M3 8v4m18 0v4"/></svg></button>
 <button class="icon-button" id="background-button" type="button" aria-label="Cambiar fondo" title="Cambiar fondo"><svg aria-hidden="true"><use href="#icon-picture"/></svg></button><span class="visually-hidden" id="background-name" role="status"></span>
 <button class="icon-button" id="account-button" type="button" aria-label="Iniciar sesión" title="Iniciar sesión" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#icon-account"/></svg></button>
 <button class="icon-button" id="fullscreen-button" type="button" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa"><svg aria-hidden="true"><use href="#icon-fullscreen"/></svg></button></div>
@@ -79,11 +78,15 @@
 </div>
 <aside class="control-sidebar" aria-label="Recorridos y actividad">
 <section id="demo-card" class="glass-panel sidebar-card demo-panel" aria-labelledby="demo-heading"><span class="rb-flip-surface" data-flip-surface="demo" aria-hidden="true"></span><div class="panel-heading"><h2 id="demo-heading">Recorridos guiados</h2></div><label for="demo-select" class="form-label">Elige un recorrido</label><select id="demo-select" class="form-select" disabled><option value="">Sin unidad seleccionada</option></select><p id="demo-description" class="demo-description">Los recorridos se cargan al seleccionar una unidad.</p><div class="demo-actions"><div id="demo-start-effect" data-cursor-target><button id="demo-start" class="btn btn-mint" type="button" disabled><svg aria-hidden="true"><use href="#icon-demo"/></svg>Iniciar DEMO</button></div><button id="demo-cancel" class="btn btn-outline-soft" type="button" disabled>Cancelar</button></div><p id="demo-hold-note">Mantén pulsado para iniciar.</p></section>
+<div id="pilot-launchers" class="pilot-launchers" role="group" aria-label="Otros mandos del carrito">
+  <button id="pilot-open-hands" class="dock-button" type="button" data-cursor-target aria-haspopup="dialog" aria-controls="pilot-dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-3-4a1.5 1.5 0 0 1 2.4-1.8L8 13Z"/></svg><span>Gestos</span></button>
+  <button id="pilot-open-tilt" class="dock-button" type="button" data-cursor-target aria-haspopup="dialog" aria-controls="pilot-dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4M4 8a6 6 0 0 0 0 8m16-8a6 6 0 0 1 0 8"/></svg><span>Giroscopio</span></button>
+</div>
 </aside>
 </section>
 <section id="monitor-view" class="monitor-workspace" aria-label="Monitoreo del vehículo" hidden>
 <div class="monitor-heading"><div><h1 class="rb-warp-shell"><span id="monitor-vehicle" data-warp-title>Máquina de carga</span><span class="rb-warp" aria-hidden="true"></span></h1></div><button id="activity-open" data-cursor-target type="button" class="icon-button" data-open-panel="activity" aria-label="Última acción: ver confirmaciones"><svg aria-hidden="true"><use href="#icon-pulse"/></svg><span>Última acción</span></button></div>
-<section id="digital-twin" class="monitor-twin" aria-labelledby="twin-title">
+<section id="digital-twin" class="monitor-twin" hidden aria-labelledby="twin-title">
   <header class="twin-heading">
     <div><h2 id="twin-title">Gemelo digital</h2><p id="twin-mode">DEMO local</p></div>
     <div class="twin-actions"><div class="twin-modes" role="group" aria-label="Modo del gemelo">
@@ -155,41 +158,57 @@
   <button id="twin-resize" class="twin-resize" type="button" title="Arrastra para cambiar el tamaño" aria-label="Cambiar tamaño del gemelo con las flechas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 18 12-12m-6 12 6-6"/></svg></button>
 </aside>
 <dialog id="pilot-dialog" class="pilot-dialog" aria-labelledby="pilot-title">
-  <div class="pilot-card glass-panel" data-tilt-card>
-    <span class="monitor-foil" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <header class="pilot-heading"><div><h2 id="pilot-title">Gestos y sensores</h2><p id="pilot-mode">Desarmado</p></div>
-      <button type="button" id="pilot-close" class="icon-button" aria-label="Cerrar gestos y sensores"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+  <article class="pilot-card glass-panel" data-tilt-card>
+    <header class="pilot-heading">
+      <div><h2 id="pilot-title">Gestos</h2><p id="pilot-mode">Desarmado</p></div>
+      <button type="button" id="pilot-close" class="icon-button" aria-label="Cerrar panel"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
     </header>
-    <div class="pilot-tabs" role="group" aria-label="Fuente del mando">
-      <button id="pilot-hands" class="btn btn-outline-soft" type="button" aria-pressed="true">Gestos</button>
-      <button id="pilot-tilt" class="btn btn-outline-soft" type="button" aria-pressed="false">Giroscopio</button>
+    <div class="pilot-layout">
+      <div class="pilot-visual">
+        <div id="pilot-camera-frame" class="pilot-camera" hidden>
+          <video id="pilot-video" playsinline muted aria-label="Vista de la cámara"></video>
+          <canvas id="pilot-effects-canvas" aria-hidden="true" hidden></canvas>
+          <canvas id="pilot-landmarks" aria-hidden="true"></canvas>
+          <p id="pilot-effect-name" class="pilot-effect-name" hidden></p>
+        </div>
+        <div class="pilot-visual-empty" id="pilot-camera-empty">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <p>Activa la cámara para ver tus manos</p>
+        </div>
+        <div id="pilot-tilt-visual" class="pilot-tilt-visual" aria-label="Orientación del teléfono" hidden>
+          <p class="pilot-tilt-front">Adelante</p><p class="pilot-tilt-left">Izquierda</p><p class="pilot-tilt-right">Derecha</p><p class="pilot-tilt-back">Atrás</p>
+          <div class="pilot-dial"><div id="pilot-phone" class="pilot-phone" aria-hidden="true"><span></span></div></div>
+        </div>
+      </div>
+      <div class="pilot-settings">
+        <div id="pilot-hand-controls" class="pilot-options">
+          <button id="pilot-camera" class="btn btn-outline-soft" type="button">Activar cámara</button>
+          <label class="pilot-effects-option"><input id="pilot-effects" type="checkbox" checked> Efectos visuales</label>
+        </div>
+        <div id="pilot-tilt-controls" class="pilot-options" hidden>
+          <button id="pilot-sensors" class="btn btn-outline-soft" type="button">Activar sensores</button>
+          <button id="pilot-calibrate" class="btn btn-outline-soft" type="button" disabled>Calibrar</button>
+          <p>Inclina el teléfono para dirigir. Una sacudida vertical breve desde neutral mueve la caja.</p>
+        </div>
+        <div class="pilot-readout">
+          <p class="pilot-reading" id="pilot-measurement">—</p>
+          <p id="pilot-status" class="pilot-status" role="status"></p>
+        </div>
+        <div class="pilot-options pilot-actions">
+          <button id="pilot-preview" class="btn btn-outline-soft" type="button" disabled>Probar en el gemelo</button>
+          <button id="pilot-arm" class="btn btn-mint" type="button" disabled>Activar gestos en carrito</button>
+          <button id="pilot-hold" class="btn btn-mint" type="button" hidden disabled>Mantén para mover</button>
+          <button id="pilot-stop" class="btn btn-outline-soft pilot-stop" type="button">Detener</button>
+        </div>
+        <details id="pilot-guide" open>
+          <summary>Guía de dedos</summary>
+          <p>Suma los dedos que ve la cámara. Muestra un puño o al menos nueve dedos para habilitar. Cierra las manos visibles para detener.</p>
+          <ul><li>1 · Avanzar</li><li>2 · Retroceder</li><li>3 · Izquierda</li><li>4 · Derecha</li><li>5 · Subir caja</li><li>6 · Bajar caja</li><li>7 · Luces</li><li>8 · Sonido</li></ul>
+          <p id="pilot-effects-help">Con el mando desarmado, mantén la pinza izquierda 2 s para Sandevistan o junta los dedos de una palma abierta para Mei Mei.</p>
+        </details>
+      </div>
     </div>
-    <div id="pilot-camera-frame" class="pilot-camera" hidden>
-      <video id="pilot-video" playsinline muted aria-label="Vista de la cámara"></video>
-      <canvas id="pilot-landmarks" aria-hidden="true"></canvas>
-    </div>
-    <div id="pilot-hand-controls" class="pilot-options">
-      <button id="pilot-camera" class="btn btn-outline-soft" type="button">Activar cámara</button>
-    </div>
-    <div id="pilot-tilt-controls" class="pilot-options" hidden>
-      <button id="pilot-sensors" class="btn btn-outline-soft" type="button">Activar sensores</button>
-      <button id="pilot-calibrate" class="btn btn-outline-soft" type="button" disabled>Calibrar</button>
-      <p>Inclina el teléfono para dirigir. Con el acelerómetro disponible puedes subir o bajar la caja con una sacudida corta en esa dirección.</p>
-    </div>
-    <p class="pilot-reading" id="pilot-measurement">—</p>
-    <p id="pilot-status" class="pilot-status" role="status"></p>
-    <div class="pilot-options">
-      <button id="pilot-preview" class="btn btn-outline-soft" type="button" disabled>Probar en el gemelo</button>
-      <button id="pilot-arm" class="btn btn-mint" type="button" disabled>Activar gestos en carrito</button>
-      <button id="pilot-hold" class="btn btn-mint" type="button" hidden disabled>Mantén para mover</button>
-      <button id="pilot-stop" class="btn btn-outline-soft pilot-stop" type="button">Detener</button>
-    </div>
-    <details id="pilot-guide">
-      <summary>Guía de dedos</summary>
-      <p>Muestra las dos manos y separa los pulgares para contarlos. Nueve o diez dedos son neutral. Los dos puños detienen el mando.</p>
-      <ul><li>1 · Avanzar</li><li>2 · Retroceder</li><li>3 · Izquierda</li><li>4 · Derecha</li><li>5 · Subir caja</li><li>6 · Bajar caja</li><li>7 · Luces</li><li>8 · Sonido</li></ul>
-    </details>
-  </div>
+  </article>
 </dialog>
 <dialog class="commercial-dialog" id="account-dialog" aria-labelledby="account-heading">
   <div class="commercial-panel-heading"><h2 id="account-heading">Iniciar sesión</h2><button class="icon-button" type="button" data-close-dialog aria-label="Cerrar"><svg aria-hidden="true"><use href="#icon-close"/></svg></button></div>

@@ -1,13 +1,9 @@
-#pilot-open svg, .twin-floating svg {
+.pilot-launchers svg, .pilot-visual-empty svg, .twin-floating svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-html:not([data-view="control"]) #pilot-open {
-  display: none;
 }
 
 .twin-floating {
@@ -120,16 +116,44 @@ html:not([data-view="control"]) #pilot-open {
   transform: rotate(180deg);
 }
 
-.pilot-dialog {
-  z-index: 15;
-  position: fixed;
-  inset: auto auto 12px 12px;
-  margin: 0;
+.pilot-launchers {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+
+.pilot-launchers .dock-button {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+}
+
+.pilot-launchers .dock-button svg { width: 23px; height: 23px; }
+
+.control-dock > .pilot-launchers {
+  grid-column: 1 / -1;
+  min-height: 0;
   padding: 0;
-  width: min(390px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
   border: 0;
-  border-radius: 18px;
+  background: transparent;
+}
+
+.control-dock > .pilot-launchers .dock-button { min-height: 40px; gap: 3px; }
+.control-dock > .pilot-launchers svg { width: 18px; height: 18px; }
+
+.pilot-dialog {
+  position: fixed;
+  inset: auto 0 16px;
+  z-index: 17;
+  width: min(930px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
   overflow: auto;
   background: transparent;
   color: var(--text);
@@ -138,42 +162,63 @@ html:not([data-view="control"]) #pilot-open {
 .pilot-card {
   position: relative;
   display: grid;
-  gap: 10px;
-  padding: 13px;
+  gap: 12px;
+  padding: clamp(14px, 2.2vw, 25px);
+  overflow: hidden;
 }
 
-.pilot-card > :not(.monitor-foil) {
+.pilot-card > * {
   position: relative;
   z-index: 1;
 }
 
-.pilot-heading, .pilot-tabs, .pilot-options {
+.pilot-heading, .pilot-options {
   display: flex;
-  gap: 6px;
   align-items: center;
   flex-wrap: wrap;
+  gap: 7px;
 }
 
 .pilot-heading {
   justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
 }
 
-.pilot-heading h2 { margin: 0; font-size: 1.12rem; }
-.pilot-heading p, .pilot-options p, .pilot-status, .pilot-reading, .pilot-card details p { margin: 0; }
-.pilot-tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
-.pilot-options p, .pilot-heading p, .pilot-status, .pilot-card details { font-size: .81rem; color: var(--muted); }
-.pilot-reading { font-variant-numeric: tabular-nums; font-size: .92rem; }
-.pilot-options .btn, .pilot-tabs .btn { min-height: 38px; font-size: .82rem; padding: 4px 10px; }
-.pilot-options .pilot-stop { color: var(--danger); border-color: currentColor; }
+.pilot-heading h2 { margin: 0; font-size: 1.45rem; }
+.pilot-heading p, .pilot-options p, .pilot-status, .pilot-reading, .pilot-visual p, .pilot-card details p { margin: 0; }
+.pilot-options p, .pilot-heading p, .pilot-status, .pilot-card details { font-size: .85rem; color: var(--muted); }
 
-.pilot-camera {
+.pilot-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.pilot-visual, .pilot-settings { min-width: 0; }
+.pilot-settings { display: grid; gap: 12px; }
+.pilot-readout { border-radius: 10px; border: 1px solid var(--border); padding: 9px 11px; }
+.pilot-reading { font-variant-numeric: tabular-nums; font-size: .95rem; font-weight: 650; }
+.pilot-options .btn { min-height: 42px; font-size: .85rem; padding: 6px 11px; }
+.pilot-options .pilot-stop { color: var(--danger); border-color: currentColor; }
+.pilot-effects-option { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
+.pilot-effects-option input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.pilot-camera, .pilot-visual-empty, .pilot-tilt-visual {
+  position: relative;
+  display: grid;
+  width: 100%;
   aspect-ratio: 4 / 3;
-  max-height: 31dvh;
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--surface-deep);
+  border: 1px solid var(--border);
 }
+
+.pilot-visual-empty, .pilot-tilt-visual { place-content: center; justify-items: center; }
+.pilot-visual-empty { gap: 8px; font-size: .88rem; color: var(--muted); text-align: center; }
+.pilot-visual-empty svg { width: 30px; height: 30px; }
 
 .pilot-camera video, .pilot-camera canvas {
   grid-area: 1 / 1;
@@ -185,13 +230,56 @@ html:not([data-view="control"]) #pilot-open {
   transform: scaleX(-1);
 }
 
+.pilot-camera .pilot-effect-name {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #17191ce0;
+  color: #f6f5f4;
+  font-size: .8rem;
+}
+
+.pilot-tilt-visual > p { position: absolute; font-size: .74rem; color: var(--muted); }
+.pilot-tilt-front { top: 8%; }
+.pilot-tilt-back { bottom: 8%; }
+.pilot-tilt-left { left: 6%; top: 48%; }
+.pilot-tilt-right { right: 6%; top: 48%; }
+
+.pilot-dial {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  width: min(180px, 34vw);
+  aspect-ratio: 1;
+  background:
+    linear-gradient(var(--border), var(--border)) 50% 50% / 1px 100% no-repeat,
+    linear-gradient(var(--border), var(--border)) 50% 50% / 100% 1px no-repeat;
+  perspective: 420px;
+}
+
+.pilot-phone {
+  display: grid;
+  place-items: center;
+  width: 40%;
+  aspect-ratio: 1 / 1.8;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+  transform: rotateX(var(--phone-pitch, 0deg)) rotateY(var(--phone-roll, 0deg));
+}
+
+.pilot-phone span { width: 20%; border-top: 2px solid var(--accent); }
+
 .pilot-card details ul {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 3px 8px;
+  gap: 4px 8px;
   list-style: none;
   padding: 0;
-  margin: 5px 0 0;
+  margin: 7px 0;
 }
 
 #pilot-hold { user-select: none; touch-action: none; }
@@ -207,12 +295,22 @@ html:not([data-view="control"]) #pilot-open {
 
 @media (pointer: coarse) {
   .twin-float-bar button { min-height: 42px; min-width: 26px; }
-  .pilot-options .btn, .pilot-tabs .btn { min-height: 44px; }
+  .pilot-options .btn { min-height: 44px; }
   .twin-resize { min-width: 42px; min-height: 42px; }
 }
 
-@media (max-height: 470px) {
-  .pilot-dialog { width: min(365px, calc(100vw - 24px)); }
+@media (max-width: 640px) {
+  .pilot-layout { grid-template-columns: minmax(0, 1fr); }
+  .pilot-camera, .pilot-visual-empty, .pilot-tilt-visual {
+    aspect-ratio: 16 / 10;
+    height: min(30dvh, 240px);
+  }
+  .pilot-settings { gap: 8px; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .control-dock > .pilot-launchers .dock-button { min-height: 31px; gap: 2px; }
+  .pilot-dialog { inset-block-end: 8px; max-height: calc(100dvh - 16px); }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -227,6 +325,5 @@ html:not([data-view="control"]) #pilot-open {
     opacity: 0;
     transition: opacity .24s ease;
   }
-
   .pilot-card[data-tilting]::after { opacity: 1; }
 }

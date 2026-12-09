@@ -1,5 +1,6 @@
-import { describe } from './hand-geometry.js';
-import { fingerGesture } from './finger-gestures.js';
+export { HandEffects } from './hand-effects.js';
+import { describe } from './hand-geometry.js?v=counts';
+import { fingerGesture } from './finger-gestures.js?v=counts';
 
 const media = name => new URL('../../vendor/hand-tracking/' + name, import.meta.url).href;
 
@@ -135,7 +136,8 @@ export async function openHandCamera(video, canvas, onReading, signal) {
           const hands = await detector.read(video, now);
           if (closed) return;
           draw(context, hands, detector.connections);
-          onReading(fingerGesture(hands.map(hand => describe(hand, canvas.width / canvas.height))), now);
+          const described = hands.map(hand => describe(hand, canvas.width / canvas.height));
+          onReading({ ...fingerGesture(described), hands: described }, now);
         } catch {
           if (closed) return;
           close();

@@ -110,7 +110,16 @@ export class FloatingTwin {
     this.panel.show(!this.collapsed);
   }
 
-  display(view, allowMonitor = true) {
+  display(view, { access, allowMonitor }) {
+    const placement = view + '|' + access + '|' + allowMonitor;
+    if (placement === this.placement) return;
+    this.placement = placement;
+    if (!access) {
+      this.host.hidden = true;
+      this.panel.root.hidden = true;
+      this.panel.show(false);
+      return;
+    }
     const monitor = view === 'monitor';
     this.host.hidden = monitor;
     this.openMonitor.hidden = !allowMonitor;

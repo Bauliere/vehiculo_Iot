@@ -29,6 +29,13 @@ export function describe(hand, aspect = 1) {
   const palm = Math.max(0.0001, dist(p[0], p[9]));
   const ratio = (a, b) => dist(p[a], p[b]) / palm;
   const imageFingers = extendedFingers(p, ratio);
+  const gap = Math.max(ratio(8, 12), ratio(12, 16), ratio(16, 20));
+  const cross = (p[5].x - p[0].x) * (p[17].y - p[0].y) - (p[5].y - p[0].y) * (p[17].x - p[0].x);
+  const front = hand.side === 'Right' ? cross < 0 : cross > 0;
+  const meimei = imageFingers.every(Boolean) && angle(p[2], p[3], p[4]) > 136 &&
+    ratio(0, 4) > ratio(0, 3) + .06 && gap < .44 &&
+    Math.min(ratio(4, 5), ratio(4, 6), ratio(4, 7)) < .52 &&
+    ratio(5, 17) > .48 && front && p[9].y < p[0].y - .4 * palm;
   // Los ángulos y las proporciones 3D conservan la postura al inclinarse hacia la cámara.
   const world = hand.world?.length === 21 &&
     hand.world.every(({ x, y, z }) => Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) &&
@@ -46,6 +53,8 @@ export function describe(hand, aspect = 1) {
     fingers,
     countFingers: fingers.map((extended, index) => extended || imageFingers[index]),
     controlThumb,
+    pinch: ratio(4, 8),
+    meimei,
     fist: closedFist(fingers, controlRatio),
   };
 }

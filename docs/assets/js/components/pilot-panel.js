@@ -20,15 +20,23 @@ export class PilotPanel {
       reset: status => { this.halt(status); this.status(status); },
       extra: command => { if (this.phase && this.neutralReady && !this.dispatched) this.dispatch(command, false); },
     });
-    this.get('open').addEventListener('click', () => {
-      if (this.dialog.open) { this.close(); return; }
-      this.dialog.show();
-      this.actions.onOpen();
-      this.switchSource(this.source);
-    });
+    this.launchers = { hands: this.get('open-hands'), tilt: this.get('open-tilt') };
+    for (const [source, launcher] of Object.entries(this.launchers)) {
+      launcher.addEventListener('click', () => {
+        if (this.dialog.open && this.source === source) { this.close(); return; }
+        this.switchSource(source);
+        if (!this.dialog.open) {
+          this.dialog.show();
+          this.actions.onOpen();
+        }
+        this.get('close').focus({ preventScroll: true });
+      });
+    }
     this.get('close').addEventListener('click', () => this.close());
-    this.get('hands').addEventListener('click', () => this.switchSource('hands'));
-    this.get('tilt').addEventListener('click', () => this.switchSource('tilt'));
+    this.get('effects').addEventListener('change', () => {
+      this.effects?.stop();
+      this.render();
+    });
     this.get('camera').addEventListener('click', () => void this.toggleCamera());
     this.get('sensors').addEventListener('click', () => void this.toggleSensors());
     this.get('calibrate').addEventListener('click', () => {
@@ -58,7 +66,7 @@ export class PilotPanel {
     this.dialog.addEventListener('close', () => {
       if (this.dialog.open) return;
       this.releaseSources();
-      this.get('open').setAttribute('aria-expanded', 'false');
+      this.launchers[this.source].setAttribute('aria-expanded', 'false');
       this.actions.onClose();
     });
     this.render();
@@ -96,7 +104,7 @@ export class PilotPanel {
     if (!this.dialog.open) return;
     this.releaseSources();
     this.dialog.close();
-    if (!this.get('open').hidden) this.get('open').focus({ preventScroll: true });
+    this.launchers[this.source].focus({ preventScroll: true });
   }
 
   releaseSources() {
@@ -113,9 +121,11 @@ export class PilotPanel {
     this.lastReading = -Infinity;
     this.neutralSince = null;
     this.neutralReady = false;
+    this.lastHandCommand = null;
+    this.updatePhone(null);
     write(this.get('measurement'), '—');
-    this.status(source === 'hands' ? 'Activa la cámara y muestra ambas manos abiertas.' : 'Activa los sensores y calibra el teléfono.');
-    this.get('open').setAttribute('aria-expanded', 'true');
+    this.status(source === 'hands' ? 'Activa la cámara. Muestra un puño o al menos nueve dedos para habilitar el mando.' : 'Activa los sensores y calibra el teléfono.');
+    for (const [name, launcher] of Object.entries(this.launchers)) launcher.setAttribute('aria-expanded', String(source === name));
     this.watchdog = setInterval(() => this.checkFreshness(), 80);
     this.render();
   }
@@ -127,7 +137,10 @@ export class PilotPanel {
     this.loadingCamera = false;
     this.camera?.();
     this.camera = null;
+    this.effects?.destroy();
+    this.effects = null;
     this.get('camera-frame').hidden = true;
+    this.render();
   }
 
   async toggleCamera() {
@@ -151,8 +164,11 @@ export class PilotPanel {
     this.get('camera-frame').hidden = false;
     this.render();
     try {
-      const { openHandCamera } = await import('../pilot/hand-camera.js');
+      const { openHandCamera, HandEffects } = await import('../pilot/hand-camera.js?v=counts');
       if (!current()) return;
+      if (HandEffects && !this.effects) {
+        this.effects = new HandEffects(this.get('video'), this.get('effects-canvas'), this.get('effect-name'));
+      }
       const camera = await openHandCamera(this.get('video'), this.get('landmarks'), (reading, at) => {
         if (!current()) return;
         if (!reading) {
@@ -162,11 +178,12 @@ export class PilotPanel {
           return;
         }
         this.read({ ...reading, valid: reading.count !== null,
-          text: reading.count === null ? 'Muestra ambas manos' : reading.count + ' dedos' }, at);
+          text: reading.count === null ? 'Muestra una mano' : reading.count + (reading.count === 1 ? ' dedo' : ' dedos') }, at);
+        if (!this.phase && this.get('effects').checked) this.effects?.draw(reading.hands ?? [], at);
       }, signal);
       if (current() && camera) {
         this.camera = camera;
-        this.status('Abre ambas manos para tomar la posición neutral.');
+        this.status('Muestra un puño o al menos nueve dedos para habilitar el mando.');
       } else camera?.();
     } catch (error) {
       if (!current()) return;
@@ -182,6 +199,7 @@ export class PilotPanel {
     this.sensorVersion++;
     this.loadingSensors = false;
     this.tilt.stop();
+    this.updatePhone(null);
   }
 
   async toggleSensors() {
@@ -224,6 +242,8 @@ export class PilotPanel {
     if (this.phase) this.halt();
     this.phase = phase;
     this.awaitingNeutral = false;
+    this.ignoreInitialFist = this.source === 'hands' && this.lastHandCommand === 'DETENER';
+    this.effects?.stop();
     this.actions.onArm(phase);
     this.status(phase === 'remote' ? 'Mando del carrito habilitado.' : 'Prueba en el gemelo.');
     this.render();
@@ -238,21 +258,25 @@ export class PilotPanel {
     this.neutralReady = this.neutralSince !== null && now - this.neutralSince >= tuning.neutralMs;
     write(this.get('measurement'), reading.text);
     const command = reading.command ?? null;
-    if (this.phase && (reading.conflict || command === 'DETENER')) {
-      this.halt(reading.conflict ? 'Inclinación diagonal. Vuelve a neutral y rearma.' : 'Detenido con ambos puños.', command === 'DETENER');
+    const hands = this.source === 'hands';
+    if (hands) this.lastHandCommand = command;
+    else this.updatePhone(reading.angles);
+    if (command !== 'DETENER') this.ignoreInitialFist = false;
+    if (this.phase && (reading.conflict || (command === 'DETENER' && !this.ignoreInitialFist))) {
+      this.halt(reading.conflict ? 'Inclinación diagonal. Vuelve a neutral y rearma.' : 'Detenido con cero dedos.', command === 'DETENER');
       return;
     }
     if (this.neutralReady) this.awaitingNeutral = false;
     if (this.phase && this.dispatched && command !== this.dispatched) {
       this.releaseMovement();
-      this.awaitingNeutral = !this.neutralReady;
+      this.awaitingNeutral = !hands && !this.neutralReady;
     }
     if (command !== this.candidate) {
       this.candidate = command;
       this.candidateAt = now;
     }
     const stable = now - this.candidateAt >= (this.source === 'hands' ? 250 : tuning.stableMs);
-    if (this.phase && command && stable && !this.dispatched && !this.awaitingNeutral) {
+    if (this.phase && command && command !== 'DETENER' && stable && !this.dispatched && !this.awaitingNeutral) {
       this.dispatch(command, !oneShot.has(command));
     }
     if (previousNeutral !== this.neutralReady) this.render();
@@ -300,10 +324,19 @@ export class PilotPanel {
     else if (this.dialog.open) this.render();
   }
 
+  updatePhone(angles) {
+    const phone = this.get('phone');
+    const limit = value => Math.max(-58, Math.min(58, value));
+    phone.style.setProperty('--phone-pitch', limit(angles?.pitch ?? 0) + 'deg');
+    phone.style.setProperty('--phone-roll', limit(angles?.roll ?? 0) + 'deg');
+  }
+
   render() {
     const hands = this.source === 'hands';
-    this.get('hands').setAttribute('aria-pressed', String(hands));
-    this.get('tilt').setAttribute('aria-pressed', String(!hands));
+    write(this.get('title'), hands ? 'Gestos con las manos' : 'Control por giroscopio');
+    this.get('camera-empty').hidden = !hands || this.camera || this.loadingCamera;
+    this.get('tilt-visual').hidden = hands;
+    this.get('effects-help').hidden = !this.get('effects').checked;
     this.get('hand-controls').hidden = !hands;
     this.get('tilt-controls').hidden = hands;
     this.get('guide').hidden = !hands;

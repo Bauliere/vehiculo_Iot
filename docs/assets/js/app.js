@@ -13,8 +13,8 @@ import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
 import { TwinPanel } from './components/twin-panel.js?v=widget';
-import { FloatingTwin } from './components/floating-twin.js';
-import { PilotPanel } from './components/pilot-panel.js';
+import { FloatingTwin } from './components/floating-twin.js?v=access';
+import { PilotPanel } from './components/pilot-panel.js?v=layouts';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
@@ -94,7 +94,10 @@ class ControlApplication {
         this.pilot.close();
         if (this.joystick?.active || this.lever?.active) void this.controller.stop();
       },
-      onResize: () => this.resizeMonitor(),
+      onResize: () => {
+        this.placePilotLaunchers();
+        this.resizeMonitor();
+      },
     });
     this.catalog = new Catalog([]);
     this.ready = false;
@@ -295,7 +298,19 @@ class ControlApplication {
   }
 
   updateTwinPlacement() {
-    this.floatingTwin.display(this.navigation.currentView, !this.showroom.session);
+    const guest = Boolean(this.showroom.session);
+    const access = Boolean(this.vehicleId && this.api.hasKey() &&
+      (guest || this.account || this.mode === 'legacy') && !this.showroom.ending);
+    this.floatingTwin.display(this.navigation.currentView, { access, allowMonitor: !guest });
+  }
+
+  placePilotLaunchers() {
+    const compact = this.navigation.mobile.matches || this.navigation.shortDesktop.matches;
+    const dock = document.querySelector('.control-dock');
+    const desk = document.querySelector('.control-sidebar');
+    const launcher = this.view.get('pilot-launchers');
+    const target = compact ? dock : desk;
+    if (launcher.parentElement !== target) target.append(launcher);
   }
 
   faustoMovementBlocker() {
@@ -476,6 +491,7 @@ class ControlApplication {
     select.replaceChildren(...this.units.map(unit => new Option(unit.nombre, unit.id_vehiculo)));
     select.value = this.vehicleId ?? '';
     this.syncUnitAccess();
+    this.updateTwinPlacement();
     this.connectionActions();
   }
 
@@ -808,6 +824,7 @@ class ControlApplication {
 
   updateControls() {
     this.twin.connection();
+    this.updateTwinPlacement();
     this.pilot.connection();
     this.connectionActions();
     if (!this.vehicleId || this.controller?.vehicleId !== this.vehicleId) return;

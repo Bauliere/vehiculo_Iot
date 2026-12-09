@@ -1,6 +1,6 @@
 # Práctica 5.4 · Gemelo digital de Máquina de carga
 
-El gemelo está en **Monitoreo** de CONTROL. La demostración local funciona sin sesión ni conexión a la unidad. El seguimiento en vivo reutiliza el cliente WSS autenticado de la unidad seleccionada y el catálogo que ya consulta CONTROL.
+El gemelo está en **Monitoreo** de CONTROL. La demostración local funciona después de acceder a una unidad y no requiere que la ESP esté conectada. El seguimiento en vivo reutiliza el cliente WSS autenticado de la unidad seleccionada y el catálogo que ya consulta CONTROL.
 
 ## Uso
 
@@ -11,11 +11,11 @@ El gemelo está en **Monitoreo** de CONTROL. La demostración local funciona sin
 
 ## Gemelo flotante y entradas integradas
 
-Fuera de Monitoreo, arrastra la barra **Gemelo** y cambia el tamaño desde la esquina o con los botones – y +. El widget conserva el tamaño y la posición mientras navegas. Al seleccionar Monitoreo vuelve a su espacio en el tablero con el mismo modelo y pose.
+Tras iniciar sesión con acceso a la unidad o reservar como invitado, arrastra la barra **Gemelo** y cambia el tamaño desde la esquina o con los botones – y +. El widget conserva el tamaño y la posición mientras navegas. Al seleccionar Monitoreo vuelve a su espacio en el tablero con el mismo modelo y pose.
 
-El botón **Gestos y sensores** de Control abre dos fuentes:
+En Control, **Gestos** y **Giroscopio** aparecen debajo de Recorridos guiados y abren paneles independientes.
 
-- **Gestos:** permite la cámara, abre ambas manos y elige **Probar en el gemelo** o **Activar gestos en carrito**. Cuenta el total de dedos extendidos entre ambas manos. Usa la guía del panel. Dos puños detienen y desarman.
+- **Gestos:** permite la cámara y muestra un puño o al menos nueve dedos. Pulsa una vez **Probar en el gemelo** o **Activar gestos en carrito**. Suma los dedos extendidos de una o dos manos. Cero dedos detiene y desarma. Puedes apagar Sandevistan y Mei Mei con **Efectos visuales**.
 - **Giroscopio:** activa sensores desde el teléfono y calibra en posición neutral mientras lo mantienes quieto. Para el carrito, mantén **Mantén para mover** al inclinar el teléfono. Suelta para detener. El acelerómetro permite subir o bajar la caja mediante una sacudida vertical breve desde neutral.
 
 El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. La prueba local solo modifica el visor. El mando de sensores o cámara se desarma al salir del panel, al perder la lectura o ante pérdida de conexión. Las órdenes reales se resuelven con el catálogo y pasan por el mismo controlador de CONTROL que el joystick. La cámara se procesa en el navegador con Hand Landmarker. Sus archivos se cargan al encender la cámara.

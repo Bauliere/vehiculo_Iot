@@ -8,10 +8,14 @@ function hand(side, fingers, controlThumb = false, fist = false) {
   return { side, fingers, controlThumb, fist };
 }
 
-test('las dos manos comparten el conteo y ambas cerradas piden detener', () => {
+test('una o dos manos comparten el conteo sin depender de la lateralidad', () => {
   const open = [true, true, true, true];
   const closed = [false, false, false, false];
-  assert.equal(fingerGesture([hand('Left', open)]).count, null);
+  assert.equal(fingerGesture([]).count, null);
+  assert.equal(fingerGesture([hand('Left', open)]).command, 'GIRAR_DERECHA');
+  assert.equal(fingerGesture([hand('Right', open, true)]).command, 'SUBIR_CAJA');
+  assert.equal(fingerGesture([hand('Right', closed, false, true)]).command, 'DETENER');
+  assert.equal(fingerGesture([hand('Left', open), hand('Left', [true, true, false, false])]).command, 'BAJAR_CAJA');
   assert.deepEqual(fingerGesture([hand('Left', open, true), hand('Right', open, true)]),
     { count: 10, neutral: true, command: null });
   assert.equal(fingerGesture([hand('Left', open), hand('Right', [true, true, true, false])]).command, 'ALTERNAR_LUCES');

@@ -8,7 +8,7 @@ Plataforma web de control, monitoreo y administración de unidades IoT. Control 
 
 [Práctica 5.4 · Gemelo digital, OpenSCAD y pruebas](docs/guia/5_4/README.md)
 
-En Control, el botón **Gestos y sensores** abre el mando por cámara o por inclinación. Puedes probar ambos en el gemelo y, con una sesión autorizada, dirigir la unidad. El gemelo flotante acompaña las vistas de CONTROL y se integra en Monitoreo al abrir esa pestaña.
+En Control, abre **Gestos** o **Giroscopio** debajo de Recorridos guiados. Puedes probar ambos en el gemelo y, con una sesión autorizada, dirigir la unidad. El gemelo flotante aparece cuando se concede acceso a una unidad y se integra en Monitoreo al abrir esa pestaña.
 
 ## Abrir en local
 
