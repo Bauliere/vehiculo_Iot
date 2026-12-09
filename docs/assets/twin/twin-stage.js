@@ -96,7 +96,8 @@ export function createTwinStage(viewport, onChange, onLoss) {
     if (!width || !height) return;
     aspect = width / height;
     camera.aspect = aspect;
-    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(pixelBudget / (width * height)));
+    const budget = viewport.closest('#twin-floating') ? Math.min(pixelBudget, 90000) : pixelBudget;
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(budget / (width * height)));
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     updateLens();

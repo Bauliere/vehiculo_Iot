@@ -76,10 +76,10 @@ export class TwinMotion {
     }
   }
 
-  simulate(command, now) {
+  simulate(command, now, held = false) {
     if (this.mode !== 'demo' || !LOCAL_COMMANDS.includes(command)) return false;
     this.advance(now);
-    this.begin(command, 850, now);
+    this.begin(command, held ? Infinity : 850, now);
     if (Object.hasOwn(AUXILIARY, command)) this.changeAux(AUXILIARY[command], 'alternar', 0, now);
     this.last = { label: commandLabel(command), source: 'Simulación local' };
     return true;

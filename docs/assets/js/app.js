@@ -12,7 +12,9 @@ import { BoxLever } from './components/box-lever.js';
 import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
-import { TwinPanel } from './components/twin-panel.js';
+import { TwinPanel } from './components/twin-panel.js?v=widget';
+import { FloatingTwin } from './components/floating-twin.js';
+import { PilotPanel } from './components/pilot-panel.js';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
@@ -37,12 +39,39 @@ class ControlApplication {
     this.sessionLoading = false;
     this.monitorView = new MonitorView(document);
     this.twin = new TwinPanel(document, {
-      canFollow: () => Boolean(this.vehicleId && this.ready && this.apiAvailable && this.wsConnected && this.api.hasKey() && !this.showroom?.session),
+      canFollow: () => Boolean(this.vehicleId && this.ready && this.apiAvailable && this.wsConnected && this.api.hasKey()),
       canStop: () => Boolean(this.controller && this.ready && this.apiAvailable && this.api.hasKey()
         && !this.state.value.authError && !this.guestReservation),
       requestStop: () => this.fausto.run ? this.fausto.halt() : this.controller.stop(),
       auxStatus: () => this.feedback?.deviceReportsAux
         ? { lights: this.feedback.aux.ALTERNAR_LUCES, sound: this.feedback.aux.ALTERNAR_SONIDO } : null,
+    });
+    this.floatingTwin = new FloatingTwin(document, this.twin);
+    this.pilot = new PilotPanel(document, {
+      canDrive: () => this.canPilot(),
+      onOpen: () => {
+        this.navigation.closePanel();
+        if (this.joystick.active || this.lever.active) void this.controller?.stop();
+        this.updateControls();
+      },
+      onClose: () => this.updateControls(),
+      onArm: phase => {
+        if (this.floatingTwin.collapsed) this.floatingTwin.collapse();
+        this.twin.pilotMode(phase === 'remote');
+      },
+      preview: (command, held) => this.twin.preview(command, held),
+      endPreview: () => this.twin.endPreview(),
+      send: (command, held) => {
+        const item = this.catalog.all().find(row => row.nombre === command);
+        if (!item || !this.canPilot() || (this.controller.stopPromise && !this.controller.keepGestureDuringStop)) return false;
+        this.controller.requestCommand(item.id_comando, { held });
+        return true;
+      },
+      stop: (phase, explicit) => {
+        if (phase === 'preview') this.twin.stopPreview();
+        else if (explicit) void this.controller?.stop();
+        else void this.controller?.releaseControl({ keepGesture: true });
+      },
     });
     this.historyResize = new ResizeObserver(() => this.resizeMonitor());
     this.navigation = new Navigation(document, {
@@ -53,7 +82,8 @@ class ControlApplication {
       },
       onView: name => {
         if (this.joystick?.active || this.lever?.active) void this.controller.stop();
-        this.twin.show(name === 'monitor');
+        this.pilot.close();
+        this.updateTwinPlacement();
         if (name === 'monitor' && this.vehicleId) void this.monitor.enter();
         if (name === 'admin') void this.commercial.open();
         else this.commercial.cancel();
@@ -61,6 +91,7 @@ class ControlApplication {
         this.syncUnits();
       },
       onPanel: () => {
+        this.pilot.close();
         if (this.joystick?.active || this.lever?.active) void this.controller.stop();
       },
       onResize: () => this.resizeMonitor(),
@@ -76,6 +107,7 @@ class ControlApplication {
     this.fausto = new FaustoChat(document, this.api, null, {
       movementBlocker: () => this.faustoMovementBlocker(),
       onOpen: () => {
+        this.pilot.close();
         this.navigation.closePanel();
         if (this.joystick.active || this.lever.active) void this.controller.stop();
       },
@@ -141,6 +173,8 @@ class ControlApplication {
     this.navigation.start();
     this.fullscreen.start();
     this.fausto.start();
+    this.updateTwinPlacement();
+    this.floatingTwin.openMonitor.addEventListener('click', () => this.navigation.showView('monitor'));
     this.startEffects();
     this.historyResize.observe(this.view.get('monitor-history-body').closest('.history-table-wrap'));
     this.view.text('developer-credit', `Desarrollado por ${CONFIG.author} · ${CONFIG.year}`);
@@ -148,7 +182,10 @@ class ControlApplication {
     const url = this.view.get('api-url');
     url.textContent = 'Swagger UI ↗';
     url.href = `${CONFIG.apiBaseUrl}/docs`;
-    const stop = () => void (this.fausto.run ? this.fausto.halt() : this.controller.stop());
+    const stop = () => {
+      this.pilot.halt('Detenido.');
+      void (this.fausto.run ? this.fausto.halt() : this.controller?.stop());
+    };
     this.view.get('stop-button').addEventListener('click', stop);
     this.view.get('commands-stop').addEventListener('click', stop);
     const commandDialog = this.view.get('commands-dialog');
@@ -169,7 +206,10 @@ class ControlApplication {
     });
     this.syncUnits();
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.connectionLost();
+      if (document.hidden) {
+        this.pilot.close();
+        this.connectionLost();
+      }
       else void this.health.check();
     });
     window.addEventListener('blur', () => this.connectionLost());
@@ -193,6 +233,7 @@ class ControlApplication {
   }
 
   connectionLost() {
+    this.pilot.halt();
     if (this.fausto.run) this.fausto.disconnect();
     else this.controller?.connectionLost();
   }
@@ -247,6 +288,16 @@ class ControlApplication {
       (this.deviceConnected && this.api.channelId && !this.guestReservation));
   }
 
+  canPilot() {
+    return Boolean(this.controller && this.vehicleId && this.ready && this.api.hasKey() && this.apiAvailable &&
+      this.canSend() && this.controller.demoId === null && !this.fausto.run &&
+      this.state.value.phase !== 'uncertain' && !this.state.value.authError);
+  }
+
+  updateTwinPlacement() {
+    this.floatingTwin.display(this.navigation.currentView, !this.showroom.session);
+  }
+
   faustoMovementBlocker() {
     if (!this.controller || !this.api.hasKey() || this.state.value.authError) {
       return 'Inicia sesión y selecciona la unidad que quieres controlar.';
@@ -284,6 +335,7 @@ class ControlApplication {
 
   selectVehicle(id) {
     if (this.vehicleId === id) return;
+    this.pilot.close();
     this.connectionLost();
     this.unsubscribe?.();
     this.monitor?.stop();
@@ -352,7 +404,7 @@ class ControlApplication {
       },
       onEvent: event => {
         if (socket !== this.socket || event.id_vehiculo !== id) return;
-        if (!guest) this.twin.handleEvent(event);
+        this.twin.handleEvent(event);
         if (event.tipo === 'canal_control') {
           this.api.channelId = typeof event.canal === 'string' ? event.canal : '';
           this.deviceConnected = event.dispositivo === true;
@@ -412,6 +464,7 @@ class ControlApplication {
     const pilot = this.mode === 'legacy' || (this.mode === 'commercial' && this.units.length > 0);
     this.navButton('admin').hidden = !this.account;
     this.navButton('monitor').hidden = guest;
+    this.floatingTwin.openMonitor.hidden = guest;
     this.navButton('showroom').hidden = this.mode === 'legacy' || guest || this.mode === 'pending';
     this.view.get('account-button').hidden = this.mode !== 'commercial' || guest;
     this.view.get('exhibition-session').hidden = !guest;
@@ -755,6 +808,7 @@ class ControlApplication {
 
   updateControls() {
     this.twin.connection();
+    this.pilot.connection();
     this.connectionActions();
     if (!this.vehicleId || this.controller?.vehicleId !== this.vehicleId) return;
     const phase = this.state.value.phase;
@@ -764,9 +818,9 @@ class ControlApplication {
     this.reclaimButton.hidden = !this.guestReservation || this.account?.cuenta.rol !== 'usuario';
     this.reclaimButton.disabled = this.reclaiming || !this.wsConnected || !this.deviceConnected || !this.api.channelId || !this.apiAvailable;
     const enabled = this.ready && this.api.hasKey() && !authError && this.apiAvailable && this.canSend() &&
-      !demo && !this.fausto.run && !uncertain && phase !== 'stopping';
+      !demo && !this.fausto.run && !uncertain && phase !== 'stopping' && !this.pilot.dialog.open;
     const hasDirection = ['forward', 'backward', 'left', 'right'].some(name => this.catalog.direction(name));
-    const crossingNeutral = this.controller.keepGestureDuringStop && phase === 'stopping' &&
+    const crossingNeutral = !this.pilot.dialog.open && this.controller.keepGestureDuringStop && phase === 'stopping' &&
       this.ready && this.api.hasKey() && !authError && this.apiAvailable && this.canSend() && !demo;
     this.joystick.setEnabled((enabled || crossingNeutral) && hasDirection);
     const boxCommands = ['SUBIR_CAJA', 'BAJAR_CAJA'].every(name => this.catalog.all().some(command => command.nombre === name));

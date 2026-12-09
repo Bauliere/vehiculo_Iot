@@ -6,8 +6,19 @@ El gemelo está en **Monitoreo** de CONTROL. La demostración local funciona sin
 
 1. Abre [CONTROL en GitHub Pages](https://bauliere.github.io/vehiculo_Iot/) y entra a **Monitoreo**. Usa **Demo local**, elige un movimiento y pulsa **Simular**.
 2. Arrastra el modelo para orbitar. Usa los botones de zoom, **Ver cabina**, **Restablecer cámara** y **Pantalla completa** según tu navegador. Ver cabina oculta la caja en la vista de detalle para que se vea a Mei Mei. Restablecer cámara encuadra la pose actual con todas las piezas.
-3. Para observar órdenes reales, inicia sesión con una cuenta autorizada, selecciona la unidad 01 y pulsa **Seguir WSS**. Haz una prueba desde Control, Fausto.IA, la práctica de visión o la de sensores en su modo AWS. Las tres páginas pueden compartir el flujo WSS. CONTROL, visión y sensores envían el mismo origen API. Un recorrido de Fausto se identifica por su campo fausto_id.
+3. Para observar órdenes reales, inicia sesión con una cuenta autorizada, selecciona la unidad 01 y comprueba que esté en **REAL**. Si elegiste Demo local, pulsa **Seguir WSS**. Haz una prueba desde Control, Fausto.IA, la práctica de visión o la de sensores en su modo AWS. Las tres páginas pueden compartir el flujo WSS. CONTROL, visión y sensores envían el mismo origen API. Un recorrido de Fausto se identifica por su campo fausto_id.
 4. **Detener** cancela inmediatamente la animación. En REAL también pide la parada por el flujo existente de CONTROL. La respuesta HTTP solo confirma aceptación. Ante desconexión o confirmación WSS ausente el visor vuelve a Demo local y exige reactivación manual.
+
+## Gemelo flotante y entradas integradas
+
+Fuera de Monitoreo, arrastra la barra **Gemelo** y cambia el tamaño desde la esquina o con los botones – y +. El widget conserva el tamaño y la posición mientras navegas. Al seleccionar Monitoreo vuelve a su espacio en el tablero con el mismo modelo y pose.
+
+El botón **Gestos y sensores** de Control abre dos fuentes:
+
+- **Gestos:** permite la cámara, abre ambas manos y elige **Probar en el gemelo** o **Activar gestos en carrito**. Cuenta el total de dedos extendidos entre ambas manos. Usa la guía del panel. Dos puños detienen y desarman.
+- **Giroscopio:** activa sensores desde el teléfono y calibra en posición neutral mientras lo mantienes quieto. Para el carrito, mantén **Mantén para mover** al inclinar el teléfono. Suelta para detener. El acelerómetro permite subir o bajar la caja mediante una sacudida vertical breve desde neutral.
+
+El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. La prueba local solo modifica el visor. El mando de sensores o cámara se desarma al salir del panel, al perder la lectura o ante pérdida de conexión. Las órdenes reales se resuelven con el catálogo y pasan por el mismo controlador de CONTROL que el joystick. La cámara se procesa en el navegador con Hand Landmarker. Sus archivos se cargan al encender la cámara.
 
 ## Contratos
 

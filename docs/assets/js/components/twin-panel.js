@@ -1,5 +1,5 @@
 import { commandLabel } from '../domain/catalog.js';
-import { LOCAL_COMMANDS, TwinMotion } from '../domain/twin-motion.js';
+import { LOCAL_COMMANDS, TwinMotion } from '../domain/twin-motion.js?v=pilot';
 
 export class TwinPanel {
   constructor(document, options) {
@@ -7,6 +7,7 @@ export class TwinPanel {
     this.root = document.getElementById('digital-twin');
     this.motion = new TwinMotion();
     this.visible = false;
+    this.autoFollow = true;
     this.pending = 0;
     this.get = name => this.root.querySelector('#twin-' + name);
     this.viewport = this.get('viewport');
@@ -16,7 +17,10 @@ export class TwinPanel {
       this.notice('Simulación local.');
       this.refresh();
     });
-    this.get('demo').addEventListener('click', () => this.setMode('demo'));
+    this.get('demo').addEventListener('click', () => {
+      this.autoFollow = false;
+      this.setMode('demo');
+    });
     this.get('live').addEventListener('click', () => {
       if (this.canFollow() && this.motion.mode === 'demo') this.setMode('wss');
     });
@@ -65,17 +69,18 @@ export class TwinPanel {
 
   select(id) {
     this.motion.select(id);
+    this.autoFollow = true;
     this.revision = (this.revision ?? 0) + 1;
     this.notice('Usa los mandos locales para probar la vista.');
     this.refresh();
   }
 
   show(visible) {
-    if (visible && !this.visible) this.root.parentElement.scrollTop = 0;
     this.visible = visible;
+    if (visible && this.get('driver').getAttribute('aria-pressed') === 'true' && this.root.parentElement.id === 'twin-floating') this.cameraDetail(false);
     if (visible && !this.stage && !this.loading && !this.stageFailed) {
       this.loading = true;
-      import('../../vendor/twin-stage.min.js').then(({ createTwinStage }) => {
+      import('../../vendor/twin-stage.min.js?v=54-widget').then(({ createTwinStage }) => {
         this.stage = createTwinStage(this.viewport, () => {
           this.get('loading').hidden = true;
           this.schedule();
@@ -118,7 +123,39 @@ export class TwinPanel {
       if (active && this.canStop()) void this.stopRemote('Conexión perdida.');
       return;
     }
+    if (this.autoFollow && this.canFollow()) {
+      this.autoFollow = false;
+      this.setMode('wss');
+    }
     this.sync();
+  }
+
+  pilotMode(remote) {
+    if (!remote) this.previousFollow = { live: this.motion.mode === 'wss', auto: this.autoFollow };
+    this.autoFollow = false;
+    this.setMode(remote ? 'wss' : 'demo');
+  }
+
+  endPreview() {
+    const resume = this.previousFollow;
+    this.previousFollow = null;
+    if (resume?.live && this.canFollow()) this.setMode('wss');
+    else if (resume?.auto) {
+      this.autoFollow = true;
+      this.connection();
+    }
+  }
+
+  preview(command, held) {
+    const now = performance.now();
+    if (!this.motion.simulate(command, now, held)) return false;
+    this.refresh();
+    return true;
+  }
+
+  stopPreview() {
+    this.motion.stop();
+    this.refresh();
   }
 
   handleEvent(event) {
