@@ -64,9 +64,7 @@ class ControlApplication {
     this.sessionNotice = '';
     this.fullscreen = new PilotFullscreen(document, this.navigation);
     this.fausto = new FaustoChat(document, this.api, null, {
-      canExecute: () => this.ready && this.canSend() && this.apiAvailable && this.api.hasKey() &&
-        !this.state.value.authError && this.state.value.phase === 'idle' &&
-        !this.controller.demoId && !this.controller.pending && !this.controller.inFlight,
+      movementBlocker: () => this.faustoMovementBlocker(),
       onOpen: () => {
         this.navigation.closePanel();
         if (this.joystick.active || this.lever.active) void this.controller.stop();
@@ -237,6 +235,21 @@ class ControlApplication {
   canSend() {
     return !this.showroom.ending && this.wsConnected && (this.mode === 'legacy' ||
       (this.deviceConnected && this.api.channelId && !this.guestReservation));
+  }
+
+  faustoMovementBlocker() {
+    if (!this.controller || !this.api.hasKey() || this.state.value.authError) {
+      return 'Inicia sesión y selecciona la unidad que quieres controlar.';
+    }
+    if (this.guestReservation || this.showroom.ending) return 'La unidad está reservada o la reserva se está cerrando.';
+    if (!this.canSend()) return 'Espera a que CONTROL y la ESP estén conectados por WSS.';
+    if (!this.ready) return 'Espera a que CONTROL termine de cargar el catálogo.';
+    if (this.state.value.phase === 'uncertain') return 'Pulsa Detener para resolver la parada pendiente.';
+    if (this.state.value.phase !== 'idle' || this.controller.demoId || this.controller.pending || this.controller.inFlight) {
+      return 'Espera a que termine la maniobra que está en curso.';
+    }
+    // La interpretación ya confirmó acceso HTTPS. AWS valida el permiso al iniciar el recorrido.
+    return '';
   }
 
   async reclaimControl() {

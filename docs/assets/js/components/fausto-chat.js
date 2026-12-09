@@ -19,8 +19,8 @@ function stepLabel(step) {
 }
 
 export class FaustoChat {
-  constructor(document, api, vehicleId, { canExecute, onOpen, onRun, stop, onCatalogChange }) {
-    Object.assign(this, { document, api, vehicleId, canExecute, onOpen, onRun, stop, onCatalogChange });
+  constructor(document, api, vehicleId, { movementBlocker, onOpen, onRun, stop, onCatalogChange }) {
+    Object.assign(this, { document, api, vehicleId, movementBlocker, onOpen, onRun, stop, onCatalogChange });
     this.dialog = document.getElementById('fausto-dialog');
     this.openButton = this.get('open');
     this.openingSound = this.get('opening-sound');
@@ -345,8 +345,12 @@ export class FaustoChat {
       await this.halt();
       return;
     }
-    if (!plan.plan_id || this.run || this.stopping || !this.canExecute()) {
-      this.status('Conecta la API y WSS y espera a que termine la acción actual.');
+    const blocker = !plan.plan_id ? 'AWS no devolvió un plan de movimiento.'
+      : this.run || this.stopping ? 'Espera a que termine la maniobra de Fausto.'
+        : this.movementBlocker();
+    if (blocker) {
+      this.status(blocker);
+      this.addMessage('Recorrido sin iniciar. ' + blocker);
       return;
     }
     this.setRun(plan.plan_id);
@@ -358,7 +362,10 @@ export class FaustoChat {
       if (this.run !== plan.plan_id) return;
       if ([400, 401, 403, 404, 409, 422].includes(error.status)) {
         this.setRun(null);
-        this.status(error.status === 404 ? 'El plan expiró. Vuelve a enviar la orden.' : 'El vehículo no pudo iniciar este plan.');
+        const reason = error.status === 404 ? 'El plan expiró. Vuelve a enviar la orden.'
+          : error.message || 'El vehículo no pudo iniciar este plan.';
+        this.status(reason);
+        this.addMessage(`Recorrido rechazado · HTTP ${error.status}. ${reason}`);
       } else {
         this.status('Inicio sin confirmar. Pulsa Detener para cancelar el plan.');
       }
@@ -405,7 +412,9 @@ export class FaustoChat {
       this.status(`Paso ${event.orden} · ${commandLabel(event.comando)}`);
     } else if (TERMINAL.has(event.tipo)) {
       this.setRun(null);
-      const statuses = { demo_fin: 'Recorrido terminado por el servidor.', demo_cancelada: 'Recorrido cancelado.', demo_error: 'El servidor informó un error durante el recorrido.' };
+      const statuses = { demo_fin: 'Recorrido terminado por el servidor.', demo_cancelada: 'Recorrido cancelado.',
+        demo_error: typeof event.detail === 'string' ? 'Error durante el recorrido. ' + event.detail
+          : 'El servidor informó un error durante el recorrido.' };
       this.addMessage(statuses[event.tipo]);
       this.status('');
     }
