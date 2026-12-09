@@ -34,7 +34,7 @@ La tabla toma los códigos de [protocolo.h](../../../firmware/MAQUINA_CARGA_WSS/
 
 ## Modelo y OpenSCAD
 
-La geometría web es procedural en Three.js con materiales PBR. El modelo tiene 10 292 triángulos. Agrupa superficies por material dentro de cada pieza, sin texturas externas. El visor y su motor se cargan al abrir por primera vez Monitoreo. El archivo resultante ocupa unos 611 kB, aproximadamente 156 kB comprimidos con gzip.
+La geometría web es procedural en Three.js con materiales PBR. El modelo tiene 10 292 triángulos. Agrupa superficies por material dentro de cada pieza, sin texturas externas. El visor y su motor se cargan al abrir por primera vez Monitoreo. El archivo resultante ocupa unos 619 kB, aproximadamente 157 kB comprimidos con gzip. El visor ajusta la resolución al tamaño de pantalla y reduce el coste de las sombras cuando el navegador renderiza por software.
 
 Las referencias fotográficas orientaron la parrilla al frente, los paneles oscuros de la caja, la silueta amarilla, los cuatro neumáticos, las barandas, los dos pistones y la cabina desplazada a un costado. La bandeja superior forma parte del volquete y se eleva con él. Mei Mei está dentro de la cabina y tiene gorro y patita levantada.
 
@@ -74,6 +74,6 @@ Desde la raíz:
     pnpm.cmd build:twin
     pnpm.cmd test
 
-Las pruebas automatizadas simulan órdenes y desconexiones. Para completar la verificación física, registra las cotas, comprueba el rendimiento en el teléfono y prueba cada modalidad con WSS autenticado y la ESP desconectada. Antes de una prueba con el vehículo conectado comprueba la parada local y el watchdog. Evita interpretar un evento de aceptación como movimiento medido.
+Las 77 pruebas automatizadas pasaron. En Chromium con SwiftShader se midieron aproximadamente 8 fotogramas por segundo a 1440 × 900 y 25 a 390 × 844 durante el ensayo de animación. Estas cifras corresponden al navegador sin aceleración de hardware. Para completar la verificación física, registra las cotas, comprueba el rendimiento en el teléfono y prueba cada modalidad con WSS autenticado y la ESP desconectada. Antes de una prueba con el vehículo conectado comprueba la parada local y el watchdog. Evita interpretar un evento de aceptación como movimiento medido.
 
 La plataforma de la materia recibe únicamente los enlaces al repositorio, a Pages y las conclusiones.

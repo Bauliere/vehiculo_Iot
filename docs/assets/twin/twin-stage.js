@@ -8,20 +8,27 @@ export function createTwinStage(viewport, onChange, onLoss) {
   scene.fog = new T.Fog(0x171b1e, 23, 45);
   const camera = new T.PerspectiveCamera(34, 1, .15, 55);
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.shadowMap.enabled = true;
+  const gl = renderer.getContext();
+  const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = rendererInfo && /swiftshader|llvmpipe|software/i.test(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL));
+  const pixelBudget = software ? 120000 : 680000;
+  renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.21;
   renderer.domElement.className = 'twin-canvas';
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  const floor = new T.Mesh(new T.PlaneGeometry(100, 100),
-    new T.MeshStandardMaterial({ color: 0x242a2e, roughness: .93 }));
+  const floorGeometry = new T.PlaneGeometry(100, 100);
+  const floor = new T.Mesh(floorGeometry, new T.MeshBasicMaterial({ color: 0x2d3438 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -.012;
-  floor.receiveShadow = true;
+  floor.position.y = -.014;
+  const shadow = new T.Mesh(floorGeometry, new T.ShadowMaterial({ color: 0x0d1219, opacity: .48 }));
+  shadow.rotation.x = floor.rotation.x;
+  shadow.position.y = -.011;
+  shadow.receiveShadow = true;
   scene.add(floor);
+  if (!software) scene.add(shadow);
   const grid = new T.GridHelper(40, 40, 0x566164, 0x363f42);
   grid.position.y = -.007;
   scene.add(grid);
@@ -31,7 +38,7 @@ export function createTwinStage(viewport, onChange, onLoss) {
 
   const sun = new T.DirectionalLight(0xffedd4, 2.65);
   sun.position.set(5, 10, 3);
-  sun.castShadow = true;
+  sun.castShadow = !software;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: .5, far: 30 });
   sun.shadow.bias = -.00045;
@@ -44,6 +51,13 @@ export function createTwinStage(viewport, onChange, onLoss) {
 
   const truck = buildTruck();
   scene.add(truck.root);
+  const contact = new T.Mesh(new T.CircleGeometry(1, 32),
+    new T.MeshBasicMaterial({ color: 0x171b1e, opacity: .52, transparent: true, depthWrite: false }));
+  if (software) {
+    contact.rotation.x = -Math.PI / 2;
+    contact.scale.set(2.57, 1.32, 1);
+    scene.add(contact);
+  }
   const orbit = new OrbitControls(camera, renderer.domElement);
   orbit.enablePan = false;
   orbit.minDistance = 5.5;
@@ -82,6 +96,8 @@ export function createTwinStage(viewport, onChange, onLoss) {
     if (!width || !height) return;
     aspect = width / height;
     camera.aspect = aspect;
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(pixelBudget / (width * height)));
+    renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     updateLens();
     onChange();
@@ -127,6 +143,10 @@ export function createTwinStage(viewport, onChange, onLoss) {
       previousZ = pose.z;
       previousYaw = pose.yaw;
       poseTruck(truck, pose);
+      if (software) {
+        contact.position.set(pose.x, -.009, pose.z);
+        contact.rotation.y = pose.yaw;
+      }
       renderer.render(scene, camera);
       return renderer.info.render.triangles;
     },

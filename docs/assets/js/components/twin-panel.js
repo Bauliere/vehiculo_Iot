@@ -183,9 +183,16 @@ export class TwinPanel {
           this.sync();
         }
       }
-      if (this.motion.job || this.motion.auxDeadlines.size) this.schedule();
+      if (this.motion.job) this.schedule();
+      else this.wakeForAux();
       this.syncAux();
     });
+  }
+
+  wakeForAux() {
+    clearTimeout(this.auxTimer);
+    const next = Math.min(...this.motion.auxDeadlines.values());
+    if (Number.isFinite(next)) this.auxTimer = setTimeout(() => this.schedule(), Math.ceil(next - performance.now()));
   }
 
   syncAux() {
