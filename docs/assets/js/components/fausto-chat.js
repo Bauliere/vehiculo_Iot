@@ -395,8 +395,10 @@ export class FaustoChat {
         throw new Error('Detención sin confirmar');
       }
       if (this.generation === generation) this.status('Detención confirmada por la API.');
+      return true;
     } catch {
       if (this.generation === generation) this.status('Detención sin confirmar. Revisa la conexión e inténtalo de nuevo.');
+      return false;
     } finally {
       if (this.generation === generation) this.stopping = false;
     }

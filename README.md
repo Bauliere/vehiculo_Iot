@@ -1,10 +1,12 @@
 # Máquina de carga IoT
 
-Plataforma web de control, monitoreo y administración de unidades IoT. Control incluye joystick, caja, luces, sonido, DETENER y recorridos. Monitoreo muestra el último estado y hasta diez movimientos individuales de RDS. Administración gestiona modelos, unidades, clientes, asignaciones, demostraciones y auditoría.
+Plataforma web de control, monitoreo y administración de unidades IoT. Control incluye joystick, caja, luces, sonido, DETENER y recorridos. Monitoreo muestra el gemelo digital, el último estado y hasta diez movimientos individuales de RDS. Administración gestiona modelos, unidades, clientes, asignaciones, demostraciones y auditoría.
 
 [GitHub Pages](https://bauliere.github.io/vehiculo_Iot/) · [Swagger UI](https://vehiculo-iot.34-225-114-88.sslip.io/docs) · [Guía de instalación y pruebas](docs/guia/MONITOREO_4_2.md)
 
 [Actividad 4.3 · Contratos, diagrama y pruebas](docs/guia/ACTIVIDAD_4_3.md) · [Despliegue en EC2 y GitHub](docs/guia/DESPLEGAR_4_3.md)
+
+[Práctica 5.4 · Gemelo digital, OpenSCAD y pruebas](docs/guia/5_4/README.md)
 
 ## Abrir en local
 

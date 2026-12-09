@@ -57,7 +57,6 @@
 }
 .unit-access p { flex: 1 1 12rem; margin: 0; }
 .unit-access .btn { flex: 0 0 auto; min-height: 44px; }
-html[data-unit-locked] #monitor-view,
 html[data-unit-locked] .control-notice { display: none; }
 html[data-unit-locked] #control-view :is(.control-sidebar, .control-dock) { opacity: .65; }
 

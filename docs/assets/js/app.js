@@ -12,6 +12,7 @@ import { BoxLever } from './components/box-lever.js';
 import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
+import { TwinPanel } from './components/twin-panel.js';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
@@ -35,6 +36,14 @@ class ControlApplication {
     this.theme = new ThemeManager(document);
     this.sessionLoading = false;
     this.monitorView = new MonitorView(document);
+    this.twin = new TwinPanel(document, {
+      canFollow: () => Boolean(this.vehicleId && this.ready && this.apiAvailable && this.wsConnected && this.api.hasKey() && !this.showroom?.session),
+      canStop: () => Boolean(this.controller && this.ready && this.apiAvailable && this.api.hasKey()
+        && !this.state.value.authError && !this.guestReservation),
+      requestStop: () => this.fausto.run ? this.fausto.halt() : this.controller.stop(),
+      auxStatus: () => this.feedback?.deviceReportsAux
+        ? { lights: this.feedback.aux.ALTERNAR_LUCES, sound: this.feedback.aux.ALTERNAR_SONIDO } : null,
+    });
     this.historyResize = new ResizeObserver(() => this.resizeMonitor());
     this.navigation = new Navigation(document, {
       beforeView: (name, previous) => {
@@ -44,6 +53,7 @@ class ControlApplication {
       },
       onView: name => {
         if (this.joystick?.active || this.lever?.active) void this.controller.stop();
+        this.twin.show(name === 'monitor');
         if (name === 'monitor' && this.vehicleId) void this.monitor.enter();
         if (name === 'admin') void this.commercial.open();
         else this.commercial.cancel();
@@ -296,6 +306,7 @@ class ControlApplication {
     this.view.get('commands-dialog').close();
     this.demoSelection = 0;
     this.vehicleId = id;
+    this.twin.select(id);
     this.fausto.switchVehicle(id);
     if (!id) {
       this.joystick.setEnabled(false);
@@ -341,6 +352,7 @@ class ControlApplication {
       },
       onEvent: event => {
         if (socket !== this.socket || event.id_vehiculo !== id) return;
+        if (!guest) this.twin.handleEvent(event);
         if (event.tipo === 'canal_control') {
           this.api.channelId = typeof event.canal === 'string' ? event.canal : '';
           this.deviceConnected = event.dispositivo === true;
@@ -418,7 +430,8 @@ class ControlApplication {
     const locked = this.mode !== 'legacy' && !this.vehicleId;
     document.documentElement.toggleAttribute('data-unit-locked', locked);
     this.view.get('control-view').inert = locked;
-    this.view.get('monitor-view').inert = locked;
+    this.view.get('monitor-log').hidden = locked;
+    this.view.get('activity-open').hidden = locked;
     const banner = this.view.get('unit-access');
     banner.hidden = !locked || !['control', 'monitor'].includes(this.navigation.currentView);
     if (locked && this.mode !== 'pending' && !this.showroom.session) {
@@ -642,6 +655,7 @@ class ControlApplication {
       if (!catalog.direction('stop')) throw new Error('Falta DETENER activo en el catálogo. Revisa Swagger.');
       this.catalog = catalog;
       this.controller.catalog = catalog;
+      this.twin.motion.setCatalog(catalog.all());
       this.demos = detail.demos.filter(d => [1, true].includes(d.activo) && Number.isInteger(d.id_demo) && d.id_demo > 0 && d.id_vehiculo === id && typeof d.nombre === 'string');
       this.view.vehicle(detail.vehiculo);
       this.view.text('monitor-vehicle', detail.vehiculo.nombre);
@@ -740,6 +754,7 @@ class ControlApplication {
   }
 
   updateControls() {
+    this.twin.connection();
     this.connectionActions();
     if (!this.vehicleId || this.controller?.vehicleId !== this.vehicleId) return;
     const phase = this.state.value.phase;

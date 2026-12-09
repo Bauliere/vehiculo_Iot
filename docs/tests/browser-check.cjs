@@ -176,6 +176,16 @@ let browser, activePage;
     assert.ok(layout.scrollWidth<=layout.width+1,`${name}: sin desbordamiento horizontal ${JSON.stringify(layout)}`);
     {
       assert.ok(layout.scrollHeight<=layout.height+1 && layout.bodyScrollHeight<=layout.height+1,`${name}: documento cabe completo ${JSON.stringify(layout)}`);
+      const monitorScroll = !control && await page.locator('#monitor-view').evaluate(el => el.scrollHeight > el.clientHeight + 1);
+      if (monitorScroll) {
+        const region = page.locator('#monitor-view');
+        await page.locator('#twin-stop').scrollIntoViewIfNeeded();
+        assert.ok(await page.locator('#twin-stop').isVisible(), name);
+        await region.locator('#history-next').scrollIntoViewIfNeeded();
+        assert.ok(await region.evaluate(el => el.scrollTop > 0), name + ': historial accesible con desplazamiento interno');
+        await region.evaluate(el => { el.scrollTop = 0; });
+        return;
+      }
       const selectors = control ? ['#joystick','#box-lever','#stop-button','.control-dock','#background-button','#demo-open','#fausto-open','#fullscreen-button','[data-command-id="7"]','[data-command-id="8"]'] : ['.latest-panel','.history-table','#history-prev','#history-next'];
       for (const selector of selectors) {
         const element=page.locator(selector), box=await element.boundingBox();

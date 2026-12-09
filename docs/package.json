@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "build:effects": "node assets/react-bits/build.mjs",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build:twin": "node assets/twin/build.mjs"
   },
   "dependencies": {
     "motion": "12.43.0",
     "ogl": "1.0.11",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

@@ -1,0 +1,260 @@
+.monitor-twin {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(210px, 1fr) auto;
+  border: 1px solid var(--line, #45494e);
+  border-radius: 16px;
+  background: var(--panel-solid, #1b1d21);
+  overflow: hidden;
+}
+
+.monitor-twin:fullscreen {
+  background: #171b1e;
+  border: 0;
+  border-radius: 0;
+}
+
+.twin-heading, .twin-toolbar, .twin-local, .twin-view-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.twin-heading, .twin-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+}
+
+.twin-heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.twin-heading p, .twin-details p, .twin-notice {
+  margin: 0;
+  font-size: .76rem;
+  color: var(--muted, #c3c5cd);
+}
+
+.twin-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.twin-modes {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line, #45494e);
+  border-radius: 9px;
+}
+
+.monitor-twin button, .monitor-twin select {
+  min-height: 34px;
+  padding: 4px 9px;
+  line-height: 1.1;
+  font: inherit;
+  font-size: .79rem;
+  color: inherit;
+  border: 1px solid var(--line, #45494e);
+  border-radius: 7px;
+  background: var(--panel-solid, #22252a);
+}
+
+.monitor-twin button:disabled {
+  opacity: .46;
+}
+
+.monitor-twin button:not(:disabled):hover, .monitor-twin button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.monitor-twin button:focus-visible, .monitor-twin select:focus-visible, .twin-viewport:focus-visible {
+  outline: 2px solid var(--accent, #ffce70);
+  outline-offset: -2px;
+}
+
+.twin-modes button {
+  min-height: 29px;
+  border-color: transparent;
+}
+
+.twin-viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #171b1e;
+}
+
+.twin-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.twin-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 35px;
+  text-align: center;
+  color: #e8eaec;
+  margin: 0;
+}
+
+.twin-view-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  gap: 3px;
+}
+
+.twin-view-tools button {
+  min-width: 34px;
+  background: #242a2e;
+  color: #f1f2f3;
+}
+
+.twin-view-tools svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.twin-details {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 9px;
+  pointer-events: none;
+}
+
+#twin-cutaway {
+  position: absolute;
+  top: 11px;
+  left: 10px;
+  margin: 0;
+}
+
+.twin-details p, #twin-cutaway {
+  background: #171b1eea;
+  border-radius: 6px;
+  padding: 4px 7px;
+  color: #e5e8ea;
+  font-size: .76rem;
+}
+
+.twin-details strong {
+  font-weight: 600;
+}
+
+.monitor-twin #twin-stop {
+  min-height: 36px;
+  border-color: #a57278;
+  color: #ffb1b6;
+  background: #39262a;
+}
+
+.twin-toolbar .twin-notice {
+  flex: 1 0 100%;
+}
+
+.twin-notice:empty {
+  display: none;
+}
+
+#monitor-view {
+  grid-template-columns: minmax(0, 1.65fr) minmax(285px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+html[data-unit-locked] #monitor-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.monitor-log {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  flex-direction: column;
+}
+
+.monitor-log .latest-panel {
+  align-self: stretch;
+  min-height: 0;
+  padding: 12px 16px;
+}
+
+.monitor-log .latest-panel h2 {
+  font-size: 1.25rem;
+}
+
+.monitor-log .latest-panel > p {
+  margin-bottom: 0;
+}
+
+.monitor-log .history-panel {
+  flex: 1;
+  min-height: 195px;
+  padding: 12px 16px;
+}
+
+@media (max-width: 900px), (max-height: 540px) {
+  #monitor-view {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .monitor-twin {
+    flex: 0 0 auto;
+    grid-template-rows: auto clamp(218px, 42vw, 340px) auto;
+  }
+
+  .monitor-twin:fullscreen {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .monitor-log {
+    flex: 0 0 auto;
+  }
+
+  .monitor-log .history-panel {
+    min-height: 243px;
+  }
+}
+
+@media (max-width: 580px) {
+  .monitor-twin {
+    grid-template-rows: auto minmax(220px, 69vw) auto;
+  }
+
+  #twin-cutaway {
+    top: 54px;
+  }
+
+  .twin-view-tools button {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .twin-toolbar button, .twin-toolbar select, .monitor-twin #twin-stop {
+    min-height: 41px;
+  }
+}
