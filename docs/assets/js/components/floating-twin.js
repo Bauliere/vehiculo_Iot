@@ -14,6 +14,7 @@ export class FloatingTwin {
     this.collapsed = false;
     this.position = null;
     this.width = null;
+    this.pilotResize = new ResizeObserver(() => this.fit());
     this.bindPointer(this.handle, false);
     this.bindPointer(this.sizeHandle, true);
     this.handle.addEventListener('keydown', event => this.keyboard(event, false));
@@ -40,14 +41,50 @@ export class FloatingTwin {
     if (this.host.hidden) return;
     const { width, height } = this.bounds();
     const size = this.size();
-    const widgetWidth = this.collapsed ? 146 : clamp(size.width, size.min, size.max);
+    const visual = this.pilotVisual;
+    const visor = visual?.getBoundingClientRect();
+    const wide = this.collapsed ? 146 : clamp(size.width, size.min, size.max);
+    const compactPilot = height <= 340 && width > height;
+    const widgetWidth = visor ? Math.min(wide, visor.width - 2 * EDGE, compactPilot ? 124 : width < 600 ? 146 : 176) : wide;
+    this.host.toggleAttribute('data-over-pilot', Boolean(visor));
     this.host.style.width = widgetWidth + 'px';
+    const widgetHeight = this.host.offsetHeight;
     const maxX = width - widgetWidth - EDGE;
-    const maxY = height - this.host.offsetHeight - EDGE;
-    const x = clamp(this.position?.x ?? maxX - 7, EDGE, maxX);
-    const y = clamp(this.position?.y ?? (width < 600 ? 136 : maxY - 70), EDGE, maxY);
+    const maxY = height - widgetHeight - EDGE;
+    let x = this.position?.x ?? maxX - 7;
+    let y = this.position?.y ?? (width < 600 ? 136 : maxY - 70);
+    if (visor) {
+      const dialog = visual.closest('dialog');
+      const panel = dialog.getBoundingClientRect();
+      const guide = dialog.querySelector('.pilot-guides > :not([hidden])').getBoundingClientRect();
+      const above = panel.top >= widgetHeight + 2 * EDGE;
+      const belowGuide = guide.left > visor.right && guide.width >= widgetWidth + EDGE &&
+        panel.bottom - guide.bottom >= widgetHeight + 2 * EDGE;
+      x = (belowGuide ? guide.right : visor.right) - widgetWidth - EDGE;
+      y = above ? panel.top - widgetHeight - EDGE : belowGuide ? panel.bottom - widgetHeight - EDGE
+        : Math.max(visor.top, visor.bottom - widgetHeight - EDGE);
+      const shareVisual = !above && !belowGuide;
+      visual.style.setProperty('--pilot-twin-inset', shareVisual && !compactPilot ? widgetWidth + 2 * EDGE + 'px' : '0px');
+      visual.style.setProperty('--pilot-twin-bottom', shareVisual && compactPilot ? widgetHeight + 2 * EDGE + 'px' : '0px');
+    }
+    x = clamp(x, EDGE, maxX);
+    y = clamp(y, EDGE, maxY);
     this.location = { x, y };
     this.host.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+  }
+
+  dockToPilot(visual) {
+    this.undockPilot();
+    this.pilotVisual = visual;
+    if (visual) this.pilotResize.observe(visual);
+    this.fit();
+  }
+
+  undockPilot() {
+    this.pilotResize.disconnect();
+    this.pilotVisual?.style.removeProperty('--pilot-twin-inset');
+    this.pilotVisual?.style.removeProperty('--pilot-twin-bottom');
+    this.pilotVisual = null;
   }
 
   bindPointer(handle, resize) {
@@ -67,7 +104,10 @@ export class FloatingTwin {
       if (resize) {
         const change = Math.abs(dx) > Math.abs(dy) ? dx : dy * 1.7;
         this.width = clamp(drag.width + change, this.size().min, this.size().max);
-      } else this.position = { x: drag.fromX + dx, y: drag.fromY + dy };
+      } else {
+        this.undockPilot();
+        this.position = { x: drag.fromX + dx, y: drag.fromY + dy };
+      }
       this.fit();
     });
     const finish = event => {
@@ -86,6 +126,7 @@ export class FloatingTwin {
     event.preventDefault();
     if (resize) this.adjust((direction[0] || direction[1]) * 24);
     else {
+      this.undockPilot();
       this.position = { x: this.location.x + direction[0] * 16, y: this.location.y + direction[1] * 16 };
       this.fit();
       this.position = { ...this.location };
@@ -93,6 +134,7 @@ export class FloatingTwin {
   }
 
   adjust(amount) {
+    this.undockPilot();
     this.position = { ...this.location };
     const { width, min, max } = this.size();
     this.width = clamp(width + amount, min, max);

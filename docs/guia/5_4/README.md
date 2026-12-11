@@ -15,7 +15,7 @@ Tras iniciar sesión con acceso a la unidad o reservar como invitado, arrastra l
 
 En Control, **Gestos** y **Giroscopio** aparecen debajo de Recorridos guiados y abren paneles independientes.
 
-- **Gestos.** Permite la cámara y muestra un puño o al menos nueve dedos. Pulsa **Activar gestos en carrito**. Suma los dedos extendidos de una o dos manos y mantén el gesto 1,5 s. La barra de confirmación muestra el avance. Cero dedos detiene y desarma. Usa **Efectos visuales** para apagar Sandevistan y Mei Mei.
+- **Gestos.** Activa la cámara y muestra un puño o al menos nueve dedos para habilitar el mando automáticamente. Suma los dedos extendidos de una o dos manos y mantén el gesto 1 s. La barra muestra el avance. Cero dedos detiene al instante. Si pulsas **Detener**, apaga y vuelve a activar la cámara para reanudar. Usa **Efectos visuales** para apagar Sandevistan y Mei Mei.
 - **Giroscopio.** Activa sensores y calibra con el teléfono quieto. Mantén **Mantén para mover**. Inclina el teléfono para dirigir. Un giro rápido de unos 90° a la derecha levanta la caja mientras mantengas la posición. Un giro equivalente a la izquierda la baja. Desde neutral, una sacudida rápida alterna el sonido y el panel muestra el estado reportado por la ESP.
 
 El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. El widget puede moverse sobre los paneles de Gestos, Giroscopio y Fausto.IA. El mando de sensores o cámara se desarma al salir del panel, al perder la lectura o ante pérdida de conexión. Las órdenes reales se resuelven con el catálogo y pasan por el mismo controlador de CONTROL que el joystick. La cámara se procesa en el navegador con Hand Landmarker. Sus archivos se cargan al encender la cámara.

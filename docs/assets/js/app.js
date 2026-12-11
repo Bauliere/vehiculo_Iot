@@ -13,12 +13,12 @@ import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
 import { TwinPanel } from './components/twin-panel.js?v=final';
-import { FloatingTwin } from './components/floating-twin.js?v=final';
-import { PilotPanel } from './components/pilot-panel.js?v=final';
+import { FloatingTwin } from './components/floating-twin.js?v=hands-1s';
+import { PilotPanel } from './components/pilot-panel.js?v=hands-1s';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
-import { FaustoChat } from './components/fausto-chat.js?v=final';
+import { FaustoChat } from './components/fausto-chat.js?v=wake';
 import { CommercialView } from './components/commercial-view.js';
 import { Showroom } from './components/showroom.js';
 import { notice } from './components/commercial-ui.js';
@@ -52,10 +52,14 @@ class ControlApplication {
       onOpen: () => {
         this.navigation.closePanel();
         this.floatingTwin.reveal();
+        this.floatingTwin.dockToPilot(document.querySelector('#pilot-dialog .pilot-visual'));
         if (this.joystick.active || this.lever.active) void this.controller?.stop();
         this.updateControls();
       },
-      onClose: () => this.updateControls(),
+      onClose: () => {
+        this.floatingTwin.dockToPilot(null);
+        this.updateControls();
+      },
       onArm: () => this.twin.follow(),
       soundState: () => this.feedback?.deviceReportsAux ? this.feedback.aux.ALTERNAR_SONIDO : null,
       send: (command, held) => {
@@ -79,6 +83,7 @@ class ControlApplication {
       onView: name => {
         if (this.joystick?.active || this.lever?.active) void this.controller.stop();
         this.pilot.close();
+        this.fausto.syncWake();
         this.updateTwinPlacement();
         if (name === 'monitor' && this.vehicleId) void this.monitor.enter();
         if (name === 'admin') void this.commercial.open();
@@ -105,6 +110,9 @@ class ControlApplication {
     this.fullscreen = new PilotFullscreen(document, this.navigation);
     this.fausto = new FaustoChat(document, this.api, null, {
       movementBlocker: () => this.faustoMovementBlocker(),
+      wakeAllowed: () => this.navigation.currentView === 'control' && this.apiAvailable &&
+        this.ready && this.api.hasKey() && !this.state.value.authError && this.canSend() &&
+        !document.querySelector('dialog[open]:not(#fausto-dialog)'),
       onOpen: () => {
         this.pilot.close();
         this.navigation.closePanel();
@@ -192,8 +200,9 @@ class ControlApplication {
     url.textContent = 'Swagger UI ↗';
     url.href = `${CONFIG.apiBaseUrl}/docs`;
     const stop = () => {
+      this.fausto.wake.disable();
       this.pilot.halt('Detenido.');
-      void (this.fausto.run ? this.fausto.halt() : this.controller?.stop());
+      void (this.fausto.run || this.fausto.query ? this.fausto.halt() : this.controller?.stop());
     };
     this.view.get('stop-button').addEventListener('click', stop);
     this.view.get('commands-stop').addEventListener('click', stop);
@@ -832,6 +841,7 @@ class ControlApplication {
     this.twin.connection();
     this.updateTwinPlacement();
     this.pilot.connection();
+    this.fausto.syncWake();
     this.connectionActions();
     if (!this.vehicleId || this.controller?.vehicleId !== this.vehicleId) return;
     const phase = this.state.value.phase;

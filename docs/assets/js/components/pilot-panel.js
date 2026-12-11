@@ -1,9 +1,10 @@
 import { commandLabel } from '../domain/catalog.js';
-import { TiltInput } from '../pilot/tilt-input.js?v=final';
-import { tuning } from '../pilot/config.js?v=final';
+import { TiltInput } from '../pilot/tilt-input.js?v=hands-1s';
+import { tuning } from '../pilot/config.js?v=hands-1s';
 
 const oneShot = new Set(['ALTERNAR_LUCES', 'ALTERNAR_SONIDO']);
 const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+const handNeutral = 'Muestra un puño o al menos nueve dedos para habilitar.';
 
 export class PilotPanel {
   constructor(document, actions) {
@@ -52,12 +53,11 @@ export class PilotPanel {
       this.status('Mantén el teléfono quieto para calibrar.');
       this.render();
     });
-    this.get('arm').addEventListener('click', () => {
-      if (this.armed) this.halt('Mando desarmado.');
-      else this.arm();
-    });
     this.bindHold();
-    this.get('stop').addEventListener('click', () => this.halt('Detenido.', true));
+    this.get('stop').addEventListener('click', () => {
+      this.handPaused = true;
+      this.halt(this.camera || this.loadingCamera ? 'Detenido. Reinicia la cámara para volver a mover.' : 'Detenido.', true);
+    });
     this.dialog.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -124,7 +124,7 @@ export class PilotPanel {
     this.lastHandCommand = null;
     this.updatePhone(null);
     write(this.get('measurement'), '—');
-    this.status(source === 'hands' ? 'Activa la cámara. Muestra un puño o al menos nueve dedos para habilitar el mando.' : 'Activa los sensores y calibra el teléfono.');
+    this.status(source === 'hands' ? 'Activa la cámara para empezar.' : 'Activa los sensores y calibra el teléfono.');
     for (const [name, launcher] of Object.entries(this.launchers)) launcher.setAttribute('aria-expanded', String(source === name));
     this.watchdog = setInterval(() => this.checkFreshness(), 80);
     this.render();
@@ -156,6 +156,7 @@ export class PilotPanel {
       return;
     }
     this.loadingCamera = true;
+    this.handPaused = false;
     const version = ++this.cameraVersion;
     this.cameraLoad = new AbortController();
     const { signal } = this.cameraLoad;
@@ -183,7 +184,7 @@ export class PilotPanel {
       }, signal);
       if (current() && camera) {
         this.camera = camera;
-        this.status('Muestra un puño o al menos nueve dedos para habilitar el mando.');
+        if (!this.handPaused) this.status(handNeutral);
       } else camera?.();
     } catch (error) {
       if (!current()) return;
@@ -229,10 +230,11 @@ export class PilotPanel {
     const now = performance.now();
     if (this.tilt.samples && now - this.tilt.calibrationAt > 5000) {
       this.tilt.clear();
-      this.status('Llegaron pocas lecturas estables. Deja el móvil quieto y vuelve a calibrar.');
+      this.status('Mantén el móvil quieto y calibra de nuevo.');
     }
     if (now - this.lastReading <= (this.source === 'hands' ? tuning.handStaleMs : tuning.staleMs)) return;
-    if (this.armed) this.halt('Se perdió la lectura. Vuelve a neutral y habilita el mando.');
+    if (this.armed) this.halt(this.source === 'hands' ? 'Se perdió la lectura. ' + handNeutral
+      : 'Se perdió la lectura. Vuelve a neutral.');
     if (this.neutralReady) {
       this.neutralReady = false;
       this.neutralSince = null;
@@ -265,7 +267,7 @@ export class PilotPanel {
       return;
     }
     if (now - this.lastReading > staleMs) {
-      if (this.armed) this.halt('Se perdió la lectura. Vuelve a neutral y habilita el mando.');
+      if (this.armed) this.halt(hands ? 'Se perdió la lectura. ' + handNeutral : 'Se perdió la lectura. Vuelve a neutral.');
       this.neutralSince = null;
     }
     this.lastReading = now;
@@ -277,6 +279,7 @@ export class PilotPanel {
     if (hands) this.lastHandCommand = command;
     else this.updatePhone(reading.angles);
     if (command !== 'DETENER') this.ignoreInitialFist = false;
+    if (hands && this.camera && !this.handPaused && !this.armed && this.neutralReady) this.arm();
     if (this.armed && (reading.conflict || (command === 'DETENER' && !this.ignoreInitialFist))) {
       this.halt(reading.conflict ? 'Inclinación diagonal. Vuelve a neutral y rearma.' : 'Detenido con cero dedos.', command === 'DETENER');
       return;
@@ -299,7 +302,9 @@ export class PilotPanel {
   dispatch(command, held) {
     const accepted = this.actions.send(command, held);
     if (!accepted) {
-      this.halt('No se pudo emitir la orden. Revisa la conexión y rearma.');
+      this.handPaused = true;
+      this.halt(this.source === 'hands' ? 'Orden sin enviar. Revisa la conexión y reinicia la cámara.'
+        : 'Orden sin enviar. Revisa la conexión y vuelve a neutral.');
       return;
     }
     this.dispatched = command;
@@ -325,6 +330,10 @@ export class PilotPanel {
     this.dispatched = null;
     this.candidate = null;
     this.held = false;
+    if (this.source === 'hands') {
+      this.neutralSince = null;
+      this.neutralReady = false;
+    }
     this.confirmProgress(0, null);
     if (armed && (held || explicit)) this.actions.stop(explicit);
     if (reason) this.status(reason);
@@ -332,8 +341,11 @@ export class PilotPanel {
   }
 
   connection() {
-    if (this.armed && !this.actions.canDrive()) this.halt('Mando desarmado. Revisa la conexión o la actividad de la unidad.');
-    else if (this.dialog.open) this.render();
+    if (this.armed && !this.actions.canDrive()) {
+      this.handPaused = true;
+      this.halt(this.source === 'hands' ? 'Mando interrumpido. Revisa la conexión y reinicia la cámara.'
+        : 'Mando desarmado. Revisa la conexión o la actividad de la unidad.');
+    } else if (this.dialog.open) this.render();
   }
 
   confirmProgress(elapsed, command) {
@@ -370,12 +382,9 @@ export class PilotPanel {
     write(this.get('camera'), this.camera || this.loadingCamera ? 'Apagar cámara' : 'Activar cámara');
     write(this.get('sensors'), this.tilt.sensors.active || this.loadingSensors ? 'Apagar sensores' : 'Activar sensores');
     this.get('calibrate').disabled = !this.tilt.sensors.active;
-    this.get('arm').hidden = !hands;
     this.get('hold').hidden = hands;
-    this.get('arm').disabled = !this.armed && (!this.neutralReady || !this.actions.canDrive());
-    write(this.get('arm'), this.armed ? 'Desarmar gestos' : 'Activar gestos en carrito');
     this.get('hold').disabled = !this.armed && (!this.neutralReady || !this.actions.canDrive());
     this.get('hold').setAttribute('aria-pressed', String(!hands && this.armed));
-    write(this.get('mode'), this.armed ? 'Carrito · armado' : 'Desarmado');
+    write(this.get('mode'), this.armed ? (hands ? 'Gestos activos' : 'Carrito · armado') : 'Desarmado');
   }
 }

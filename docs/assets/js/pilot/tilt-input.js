@@ -51,7 +51,7 @@ export class TiltInput {
       if (this.neutral) {
         this.reference = this.samples[0];
         this.samples = null;
-        this.describe('Calibrado. Mantén el mando desde neutral y mueve el teléfono.');
+        this.describe('Calibrado. Mantén el mando e inclina el móvil.');
       }
       return;
     }

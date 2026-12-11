@@ -46,7 +46,9 @@ La configuración `EXHIBITION_ASSIGNED_UNIT_IDS` permite ofrecer unidades concre
 
 Inicia sesión con el comprador y abre **Fausto.IA**. Dicta o escribe una instrucción como «A ver, este… hazte un poquito a la derecha» o «Haz lo contrario de ir hacia delante». El proveedor configurado interpreta la orden y CONTROL ejecuta los pasos autorizados por la API. Monitoreo y el gemelo flotante reciben los eventos por WSS.
 
-El proveedor se configura en EC2 mediante FAUSTO_PROVIDER. Las claves permanecen en el servidor. El audio se envía al proveedor elegido y la API comprueba formato, duración y límites del plan.
+El proveedor se configura en EC2 mediante FAUSTO_PROVIDER. Las claves permanecen en el servidor. El audio grabado con el botón del micrófono se envía al proveedor elegido y la API comprueba formato, duración y límites del plan.
+
+En **Control**, con una unidad conectada, abre **Fausto.IA** y pulsa **Escuchar «Fausto»** para habilitar la palabra de activación. Puedes cerrar el chat y decir «Fausto, avanza un poco» en un navegador compatible con la API de reconocimiento de voz. El navegador transcribe la voz y CONTROL envía la instrucción como texto a la API. La escucha se desactiva al ocultar la pestaña, cambiar de unidad o perder la conexión.
 
 **Actualizar EC2.** Descarga el ZIP de la rama publicada y extrae el código a
 `%TEMP%` desde PowerShell de tu servidor. Ejecuta `tools\actualizar_ec2_5_3.ps1`

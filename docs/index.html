@@ -7,7 +7,7 @@
 <link rel="icon" href="./assets/images/favicon.ico" type="image/x-icon"><link rel="stylesheet" href="./assets/vendor/bootstrap.min.css"><link rel="stylesheet" href="./assets/css/styles.css">
 <link rel="stylesheet" href="./assets/vendor/iot-effects.css">
 <link rel="stylesheet" href="./assets/css/effects.css">
-<link rel="stylesheet" href="./assets/css/fausto.css?v=final"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=final"><link rel="stylesheet" href="./assets/css/pilot.css?v=sound"><script type="module" src="./assets/js/app.js?v=pilot-sound"></script>
+<link rel="stylesheet" href="./assets/css/fausto.css?v=wake"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=final"><link rel="stylesheet" href="./assets/css/pilot.css?v=hands-1s"><script type="module" src="./assets/js/app.js?v=hands-1s-wake"></script>
 </head>
 <body>
 <div id="slats-effect" aria-hidden="true"></div>
@@ -187,31 +187,30 @@
         <div id="pilot-tilt-controls" class="pilot-options" hidden>
           <button id="pilot-sensors" class="btn btn-outline-soft" type="button">Activar sensores</button>
           <button id="pilot-calibrate" class="btn btn-outline-soft" type="button" disabled>Calibrar</button>
-          <p>Inclina el teléfono para dirigir. Mantén la postura para continuar y vuelve a neutral para detenerte.</p>
         </div>
         <div class="pilot-readout">
           <p class="pilot-reading" id="pilot-measurement">—</p>
           <p id="pilot-status" class="pilot-status" role="status"></p>
           <p id="pilot-sound-status" class="pilot-status" hidden>Sonido · Sin estado de la ESP</p>
           <p id="pilot-confirmation-label" class="pilot-confirmation-label" hidden></p>
-          <progress id="pilot-confirmation-progress" max="1500" value="0" aria-label="Confirma el gesto durante un segundo y medio" hidden></progress>
+          <progress id="pilot-confirmation-progress" max="1000" value="0" aria-label="Confirma el gesto durante un segundo" hidden></progress>
         </div>
         <div class="pilot-options pilot-actions">
-          <button id="pilot-arm" class="btn btn-mint" type="button" disabled>Activar gestos en carrito</button>
           <button id="pilot-hold" class="btn btn-mint" type="button" hidden disabled>Mantén para mover</button>
           <button id="pilot-stop" class="btn btn-outline-soft pilot-stop" type="button">Detener</button>
         </div>
+      </div>
+      <div class="pilot-guides">
         <dl id="pilot-tilt-guide" class="pilot-tilt-guide" hidden>
-          <dt>Giro rápido a la derecha</dt><dd>Mantén el teléfono cerca de 90° para subir la caja.</dd>
-          <dt>Giro rápido a la izquierda</dt><dd>Mantén el teléfono cerca de 90° para bajar la caja.</dd>
-          <dt>Sacudida rápida</dt><dd>Vuelve a neutral y agita el teléfono para alternar el sonido.</dd>
+          <dt>Giro rápido a la derecha</dt><dd>Mantén cerca de 90° para subir la caja.</dd>
+          <dt>Giro rápido a la izquierda</dt><dd>Mantén cerca de 90° para bajar la caja.</dd>
+          <dt>Sacudida rápida en neutral</dt><dd>Alterna el sonido.</dd>
         </dl>
-        <details id="pilot-guide" open>
-          <summary>Guía de dedos</summary>
-          <p>Suma los dedos de una o dos manos y mantén el gesto 1,5 s para confirmarlo. Muestra un puño o al menos nueve dedos para habilitar. Cero dedos detiene al instante.</p>
-          <ul><li>1 · Avanzar</li><li>2 · Retroceder</li><li>3 · Izquierda</li><li>4 · Derecha</li><li>5 · Subir caja</li><li>6 · Bajar caja</li><li>7 · Luces</li><li>8 · Sonido</li></ul>
-          <p id="pilot-effects-help">Con el mando desarmado, mantén la pinza izquierda 2 s para Sandevistan o junta los dedos de una palma abierta para Mei Mei.</p>
-        </details>
+        <section id="pilot-guide" aria-label="Guía de dedos">
+          <p>Mantén 1 s el total de dedos de una o dos manos. Cero dedos detiene al instante.</p>
+          <ul><li><b>1</b> Avanzar</li><li><b>2</b> Retroceder</li><li><b>3</b> Izquierda</li><li><b>4</b> Derecha</li><li><b>5</b> Subir caja</li><li><b>6</b> Bajar caja</li><li><b>7</b> Luces</li><li><b>8</b> Sonido</li></ul>
+          <p id="pilot-effects-help">Con el mando detenido, haz la pinza izquierda 2 s para Sandevistan o muestra la palma con dedos juntos para Mei Mei.</p>
+        </section>
       </div>
     </div>
   </article>
@@ -266,7 +265,10 @@
     <button id="fausto-send" class="btn btn-mint" type="submit" aria-label="Enviar instrucción" title="Enviar"><svg aria-hidden="true"><use href="#icon-send"/></svg></button>
   </form>
   <footer class="fausto-footer">
-    <span id="fausto-mic-note">Micrófono · audio enviado al proveedor de IA</span>
+    <div class="fausto-wake-controls">
+      <button id="fausto-wake" class="btn btn-outline-soft" type="button" aria-pressed="false" aria-describedby="fausto-wake-status">Escuchar «Fausto»</button>
+      <span id="fausto-wake-status" role="status">El navegador puede procesar el audio en línea.</span>
+    </div>
     <button id="fausto-stop" class="btn stop-button fausto-stop" type="button">Detener</button>
   </footer>
   <audio id="fausto-opening-sound" src="./assets/audio/fausto-apertura.mp3" preload="auto" hidden></audio>

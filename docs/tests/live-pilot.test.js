@@ -42,7 +42,7 @@ test('cada sacudida requiere impulsos opuestos y emite un solo cambio', () => {
   assert.equal(impulse(1640, 15), true);
 });
 
-test('una postura se confirma en 1500 ms, conserva el movimiento y resetea el contador al cambiar', () => {
+test('una postura se confirma en 1000 ms, conserva el movimiento y resetea el contador al cambiar', () => {
   const panel = Object.create(PilotPanel.prototype);
   const calls = [];
   const field = { textContent: '' };
@@ -51,16 +51,16 @@ test('una postura se confirma en 1500 ms, conserva el movimiento y resetea el co
     get: () => field, render: () => {}, status: () => {},
     actions: { send: (command, held) => { calls.push([command, held]); return true; }, stop: () => calls.push('stop') },
   });
-  for (let time = 100; time < 1600; time += 100) panel.read({ command: 'AVANZAR', text: '1 dedo' }, time);
+  for (let time = 100; time < 1100; time += 100) panel.read({ command: 'AVANZAR', text: '1 dedo' }, time);
   assert.deepEqual(calls, []);
-  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1600);
-  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1700);
+  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1100);
+  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1200);
   assert.deepEqual(calls, [['AVANZAR', true]]);
-  panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, 1800);
+  panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, 1300);
   assert.equal(calls.at(-1), 'stop');
-  for (let time = 1900; time <= 3200; time += 100) panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, time);
+  for (let time = 1400; time < 2300; time += 100) panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, time);
   assert.equal(calls.length, 2);
-  panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, 3300);
+  panel.read({ command: 'GIRAR_IZQUIERDA', text: '3 dedos' }, 2300);
   assert.deepEqual(calls.at(-1), ['GIRAR_IZQUIERDA', true]);
 });
 
@@ -73,8 +73,40 @@ test('perder la mano durante la confirmación cancela el candidato', () => {
     get: () => field, render: () => {}, status: () => {}, checkFreshness: () => {},
     actions: { send: () => { sends++; return true; } },
   });
-  for (let time = 100; time <= 1500; time += 100) panel.read({ command: 'AVANZAR', text: '1 dedo' }, time);
-  panel.read({ valid: false }, 1550);
-  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1600);
+  for (let time = 100; time < 1100; time += 100) panel.read({ command: 'AVANZAR', text: '1 dedo' }, time);
+  panel.read({ valid: false }, 1050);
+  panel.read({ command: 'AVANZAR', text: '1 dedo' }, 1100);
   assert.equal(sends, 0);
+});
+
+test('la cámara habilita el mando tras un gesto neutral y un puño detiene de inmediato', () => {
+  const panel = Object.create(PilotPanel.prototype);
+  const calls = [];
+  const field = { textContent: '' };
+  Object.assign(panel, {
+    source: 'hands', lastReading: 0, camera: () => {},
+    get: () => field, render: () => {}, status: () => {},
+    actions: {
+      canDrive: () => true, onArm: () => calls.push('arm'),
+      send: command => { calls.push(command); return true; },
+      stop: explicit => calls.push(explicit),
+    },
+  });
+  const forward = { command: 'AVANZAR', text: '1 dedo' };
+  const fist = { command: 'DETENER', neutral: true, text: '0 dedos' };
+  for (let time = 100; time <= 1200; time += 100) panel.read(forward, time);
+  assert.deepEqual(calls, []);
+  panel.read(fist, 1300);
+  panel.read(fist, 1520);
+  for (let time = 1600; time <= 2600; time += 100) panel.read(forward, time);
+  panel.read(fist, 2620);
+  assert.deepEqual(calls, ['arm', 'AVANZAR', true]);
+  panel.read(fist, 2720);
+  panel.read(fist, 2940);
+  assert.deepEqual(calls, ['arm', 'AVANZAR', true, 'arm']);
+  panel.handPaused = true;
+  panel.halt();
+  panel.read(fist, 3000);
+  panel.read(fist, 3220);
+  assert.equal(panel.armed, false);
 });

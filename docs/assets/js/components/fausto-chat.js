@@ -1,5 +1,6 @@
 import { commandLabel } from '../domain/catalog.js';
 import { VoiceRecorder } from './voice-recorder.js';
+import { FaustoWake } from './fausto-wake.js';
 
 const TERMINAL = new Set(['demo_fin', 'demo_cancelada', 'demo_error']);
 const HOLD_TO_TALK_MS = 260;
@@ -18,8 +19,8 @@ function stepLabel(step) {
 }
 
 export class FaustoChat {
-  constructor(document, api, vehicleId, { movementBlocker, onOpen, onLayer = () => {}, onRun, stop, onCatalogChange }) {
-    Object.assign(this, { document, api, vehicleId, movementBlocker, onOpen, onLayer, onRun, stop, onCatalogChange });
+  constructor(document, api, vehicleId, { movementBlocker, wakeAllowed, onOpen, onLayer = () => {}, onRun, stop, onCatalogChange }) {
+    Object.assign(this, { document, api, vehicleId, movementBlocker, wakeAllowed, onOpen, onLayer, onRun, stop, onCatalogChange });
     this.dialog = document.getElementById('fausto-dialog');
     this.openButton = this.get('open');
     this.openingSound = this.get('opening-sound');
@@ -37,11 +38,28 @@ export class FaustoChat {
       this.mic.setAttribute('aria-label', recording ? 'Terminar grabación' : 'Grabar voz');
       this.get('clock').textContent = recording ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '';
     });
+    const browser = document.defaultView;
+    this.wake = new FaustoWake({
+      Recognition: browser.SpeechRecognition ?? browser.webkitSpeechRecognition,
+      onStatus: (message, listening) => {
+        this.get('wake-status').textContent = message;
+        this.get('wake').setAttribute('aria-pressed', String(this.wake.enabled));
+        this.openButton.toggleAttribute('data-wake-listening', listening);
+        if (listening) this.openButton.setAttribute('aria-label', 'Fausto.IA · Micrófono activo');
+        else this.openButton.removeAttribute('aria-label');
+      },
+      onCommand: text => {
+        if (this.document.hidden || !this.wakeAllowed() || this.busy() || this.stopping) return;
+        this.open(false);
+        void this.interpret({ texto: text });
+      },
+    });
   }
 
   get(id) { return this.document.getElementById('fausto-' + id); }
 
   switchVehicle(vehicleId) {
+    this.wake.disable('Activa la escucha para la unidad seleccionada.');
     this.generation += 1;
     this.query?.abort();
     this.query = null;
@@ -57,15 +75,31 @@ export class FaustoChat {
     this.updateInput();
   }
 
-  start() {
-    this.openButton.addEventListener('click', () => {
-      if (this.dialog.open) return;
-      this.onOpen();
-      this.dialog.showModal();
-      this.onLayer(this.dialog);
+  open(playSound) {
+    if (this.dialog.open) return;
+    this.onOpen();
+    this.dialog.showModal();
+    this.onLayer(this.dialog);
+    if (playSound) {
       this.openingSound.pause();
       this.openingSound.currentTime = 0;
       void this.openingSound.play().catch(() => {});
+    }
+  }
+
+  start() {
+    this.openButton.addEventListener('click', () => this.open(true));
+    const wakeButton = this.get('wake');
+    if (!this.wake.Recognition) {
+      wakeButton.disabled = true;
+      this.get('wake-status').textContent = this.voice.supported
+        ? 'Reconocimiento de «Fausto» no disponible. Usa el botón del micrófono.'
+        : 'Reconocimiento de voz no disponible. Puedes escribir la orden.';
+    }
+    wakeButton.addEventListener('click', () => {
+      if (this.wake.enabled) this.wake.disable();
+      else if (this.wakeAllowed() && !this.busy() && !this.stopping) this.wake.enable();
+      else this.get('wake-status').textContent = 'Abre Control con una unidad conectada para activar la escucha.';
     });
     this.get('close').addEventListener('click', () => this.dialog.close());
     this.dialog.addEventListener('close', () => {
@@ -75,7 +109,7 @@ export class FaustoChat {
       this.voice.discard();
       this.query?.abort();
       this.voiceGesture = null;
-        this.get('admin-key').value = '';
+      this.get('admin-key').value = '';
       this.setThinking(null);
       this.openButton.focus();
     });
@@ -116,6 +150,7 @@ export class FaustoChat {
     this.get('dismiss').addEventListener('click', () => this.renderChange(null));
     this.get('stop').addEventListener('click', () => void this.halt());
     this.document.addEventListener('visibilitychange', () => {
+      if (this.document.hidden) this.wake.disable('Pestaña oculta. Activa la escucha al volver.');
       if (this.document.hidden && this.dialog.open) {
         this.query?.abort();
         this.voice.discard();
@@ -124,6 +159,12 @@ export class FaustoChat {
   }
 
   status(message) { this.get('status').textContent = message; }
+
+  syncWake() {
+    if (!this.wake.enabled) return;
+    if (!this.wakeAllowed()) this.wake.disable('Escucha desactivada. Vuelve a Control con una unidad conectada.');
+    else this.wake.pause(Boolean(this.busy() || this.stopping));
+  }
 
   setRun(id) {
     this.run = id;
@@ -135,6 +176,7 @@ export class FaustoChat {
   updateInput() {
     this.get('send').disabled = Boolean(this.busy());
     this.mic.disabled = !this.voice.supported || Boolean(this.query || this.confirming);
+    this.syncWake();
   }
 
   setEffects(effects) {
@@ -188,6 +230,7 @@ export class FaustoChat {
 
   async record() {
     if (this.busy()) return;
+    this.wake.pause(true);
     this.get('send').disabled = true;
     this.status('Habla. Fausto envía la grabación tras 2,5 segundos de silencio. También puedes pulsar para enviar.');
     try {
@@ -331,6 +374,7 @@ export class FaustoChat {
 
   async halt() {
     if (this.stopping) return;
+    this.wake.disable();
     this.stopping = true;
     const planId = this.run;
     const generation = this.generation;
@@ -355,6 +399,7 @@ export class FaustoChat {
   }
 
   disconnect() {
+    this.wake.disable('Conexión interrumpida. Activa la escucha al volver.');
     if (this.run) void this.halt();
   }
 

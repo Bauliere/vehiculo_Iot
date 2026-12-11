@@ -262,6 +262,19 @@ html[data-pilot-fullscreen] .app-footer {
 #fausto-clock { font: 11px ui-monospace, monospace; }
 .fausto-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
 .fausto-footer span { font-size: 11px; color: var(--muted); }
+.fausto-wake-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+#fausto-wake { min-height: 34px; padding: 4px 8px; font-size: .77rem; }
+#fausto-wake[aria-pressed="true"] { color: var(--accent-strong); border-color: currentColor; }
+#fausto-open { position: relative; }
+#fausto-open[data-wake-listening]::after {
+  content: "";
+  position: absolute;
+  inset: 8px 8px auto auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .fausto-dialog .fausto-stop { min-height: 35px; width: fit-content; flex: 0 0 auto; font-size: 12px; }
 
 @keyframes fausto-wave { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
