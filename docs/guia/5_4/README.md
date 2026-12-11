@@ -1,13 +1,13 @@
 # Práctica 5.4 · Gemelo digital de Máquina de carga
 
-El gemelo está en **Monitoreo** de CONTROL. La demostración local funciona después de acceder a una unidad y no requiere que la ESP esté conectada. El seguimiento en vivo reutiliza el cliente WSS autenticado de la unidad seleccionada y el catálogo que ya consulta CONTROL.
+El gemelo está en **Monitoreo** de CONTROL. El modelo se muestra al acceder a una unidad autorizada. El seguimiento en vivo reutiliza el cliente WSS autenticado de la unidad seleccionada y el catálogo que ya consulta CONTROL.
 
 ## Uso
 
-1. Abre [CONTROL en GitHub Pages](https://bauliere.github.io/vehiculo_Iot/) y entra a **Monitoreo**. Usa **Demo local**, elige un movimiento y pulsa **Simular**.
+1. Abre CONTROL, entra con acceso a la unidad y abre **Monitoreo**. [CONTROL en GitHub Pages](https://bauliere.github.io/vehiculo_Iot/)
 2. Arrastra el modelo para orbitar. Usa los botones de zoom, **Ver cabina**, **Restablecer cámara** y **Pantalla completa** según tu navegador. Ver cabina oculta la caja en la vista de detalle para que se vea a Mei Mei. Restablecer cámara encuadra la pose actual con todas las piezas.
-3. Para observar órdenes reales, inicia sesión con una cuenta autorizada, selecciona la unidad 01 y comprueba que esté en **REAL**. Si elegiste Demo local, pulsa **Seguir WSS**. Haz una prueba desde Control, Fausto.IA, la práctica de visión o la de sensores en su modo AWS. Las tres páginas pueden compartir el flujo WSS. CONTROL, visión y sensores envían el mismo origen API. Un recorrido de Fausto se identifica por su campo fausto_id.
-4. **Detener** cancela inmediatamente la animación. En REAL también pide la parada por el flujo existente de CONTROL. La respuesta HTTP solo confirma aceptación. Ante desconexión o confirmación WSS ausente el visor vuelve a Demo local y exige reactivación manual.
+3. Para observar órdenes reales, inicia sesión con una cuenta autorizada, selecciona la unidad 01 y comprueba que indique **En vivo**. Si el seguimiento se interrumpió, pulsa **Seguir WSS**. Haz una prueba desde Control, Fausto.IA, la práctica de visión o la de sensores en su modo AWS. Las tres páginas pueden compartir el flujo WSS. CONTROL, visión y sensores envían el mismo origen API. Un recorrido de Fausto se identifica por su campo fausto_id.
+4. **Detener** cancela inmediatamente la animación. También pide la parada por el flujo existente de CONTROL. La respuesta HTTP solo confirma aceptación. Ante desconexión o confirmación WSS ausente el visor queda en espera.
 
 ## Gemelo flotante y entradas integradas
 
@@ -15,10 +15,10 @@ Tras iniciar sesión con acceso a la unidad o reservar como invitado, arrastra l
 
 En Control, **Gestos** y **Giroscopio** aparecen debajo de Recorridos guiados y abren paneles independientes.
 
-- **Gestos:** permite la cámara y muestra un puño o al menos nueve dedos. Pulsa una vez **Probar en el gemelo** o **Activar gestos en carrito**. Suma los dedos extendidos de una o dos manos. Cero dedos detiene y desarma. Puedes apagar Sandevistan y Mei Mei con **Efectos visuales**.
-- **Giroscopio:** activa sensores desde el teléfono y calibra en posición neutral mientras lo mantienes quieto. Para el carrito, mantén **Mantén para mover** al inclinar el teléfono. Suelta para detener. El acelerómetro permite subir o bajar la caja mediante una sacudida vertical breve desde neutral.
+- **Gestos.** Permite la cámara y muestra un puño o al menos nueve dedos. Pulsa **Activar gestos en carrito**. Suma los dedos extendidos de una o dos manos y mantén el gesto 1,5 s. La barra de confirmación muestra el avance. Cero dedos detiene y desarma. Usa **Efectos visuales** para apagar Sandevistan y Mei Mei.
+- **Giroscopio.** Activa sensores y calibra con el teléfono quieto. Mantén **Mantén para mover**. Inclina el teléfono para dirigir. Un giro rápido de unos 90° a la derecha levanta la caja mientras mantengas la posición. Un giro equivalente a la izquierda la baja. Desde neutral, una sacudida rápida alterna el sonido y el panel muestra el estado reportado por la ESP.
 
-El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. La prueba local solo modifica el visor. El mando de sensores o cámara se desarma al salir del panel, al perder la lectura o ante pérdida de conexión. Las órdenes reales se resuelven con el catálogo y pasan por el mismo controlador de CONTROL que el joystick. La cámara se procesa en el navegador con Hand Landmarker. Sus archivos se cargan al encender la cámara.
+El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. El widget puede moverse sobre los paneles de Gestos, Giroscopio y Fausto.IA. El mando de sensores o cámara se desarma al salir del panel, al perder la lectura o ante pérdida de conexión. Las órdenes reales se resuelven con el catálogo y pasan por el mismo controlador de CONTROL que el joystick. La cámara se procesa en el navegador con Hand Landmarker. Sus archivos se cargan al encender la cámara.
 
 ## Contratos
 
@@ -27,7 +27,7 @@ El primer acceso autorizado a una unidad activa el seguimiento WSS del gemelo. L
 - Los eventos movimiento_individual y demo_movimiento llevan la orden, la unidad y el estado registrado. El estado inicial informa el estado anterior. La cinemática empieza con eventos posteriores al armado y válidos para el catálogo. Se descartan duplicados, unidades distintas y eventos viejos. El reloj del navegador debe estar sincronizado para la ventana de validez de cinco segundos.
 - El firmware fija un máximo de 500 ms para el pulso individual. Las renovaciones autorizadas extienden el movimiento. En un recorrido se usa su duración declarada sin sumar la pausa. Se registra el tiempo entre la recepción y el envío del primer fotograma al renderer.
 - La cámara, giro, posición y ángulo de caja son estimados. El evento auxiliares aporta los estados de salida que reporta la ESP, lo que tiene prioridad sobre la estimación. El sonido se representa como estado en la interfaz.
-- El historial existente sigue leyendo RDS. El visor no escribe registros y la demo local no manda órdenes.
+- El historial existente sigue leyendo RDS. El visor muestra los eventos que recibe de la API.
 
 | Código de firmware | Comando | Representación |
 | --- | --- | --- |

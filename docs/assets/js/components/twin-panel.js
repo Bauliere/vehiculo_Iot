@@ -1,5 +1,4 @@
-import { commandLabel } from '../domain/catalog.js';
-import { LOCAL_COMMANDS, TwinMotion } from '../domain/twin-motion.js?v=pilot';
+import { TwinMotion } from '../domain/twin-motion.js?v=pilot';
 
 export class TwinPanel {
   constructor(document, options) {
@@ -11,19 +10,7 @@ export class TwinPanel {
     this.pending = 0;
     this.get = name => this.root.querySelector('#twin-' + name);
     this.viewport = this.get('viewport');
-    for (const command of LOCAL_COMMANDS) this.get('command').add(new Option(commandLabel(command), command));
-    this.get('simulate').addEventListener('click', () => {
-      if (!this.motion.simulate(this.get('command').value, performance.now())) return;
-      this.notice('Simulación local.');
-      this.refresh();
-    });
-    this.get('demo').addEventListener('click', () => {
-      this.autoFollow = false;
-      this.setMode('demo');
-    });
-    this.get('live').addEventListener('click', () => {
-      if (this.canFollow() && this.motion.mode === 'demo') this.setMode('wss');
-    });
+    this.get('live').addEventListener('click', () => this.follow());
     this.get('stop').addEventListener('click', () => void this.stop());
     this.get('driver').addEventListener('click', () => {
       const active = this.get('driver').getAttribute('aria-pressed') === 'true';
@@ -64,14 +51,15 @@ export class TwinPanel {
 
   notice(text) {
     if (this.get('notice').textContent !== text) this.get('notice').textContent = text;
-    this.get('notice').parentElement.hidden = this.motion.mode === 'wss' && !text;
+    this.get('notice').parentElement.hidden = !text;
   }
 
   select(id) {
     this.motion.select(id);
     this.autoFollow = true;
     this.revision = (this.revision ?? 0) + 1;
-    this.notice('Usa los mandos locales para probar la vista.');
+    this.motion.setMode('waiting');
+    this.notice('Esperando conexión de la unidad.');
     this.refresh();
   }
 
@@ -111,14 +99,14 @@ export class TwinPanel {
         Object.assign(this.motion.pose, values);
       }
     }
-    this.notice(mode === 'wss' ? 'Esperando eventos nuevos de la unidad.' : 'Usa los mandos locales para probar la vista.');
+    this.notice(mode === 'wss' ? 'Esperando eventos nuevos de la unidad.' : 'Esperando conexión de la unidad.');
     this.refresh();
   }
 
   connection() {
     if (this.motion.mode === 'wss' && !this.canFollow()) {
       const active = Boolean(this.motion.job);
-      this.setMode('demo');
+      this.setMode('waiting');
       this.notice('Seguimiento desarmado. Activa Seguir WSS cuando vuelva la conexión.');
       if (active && this.canStop()) void this.stopRemote('Conexión perdida.');
       return;
@@ -130,37 +118,15 @@ export class TwinPanel {
     this.sync();
   }
 
-  pilotMode(remote) {
-    if (!remote) this.previousFollow = { live: this.motion.mode === 'wss', auto: this.autoFollow };
+  follow() {
+    if (!this.canFollow()) return;
     this.autoFollow = false;
-    this.setMode(remote ? 'wss' : 'demo');
-  }
-
-  endPreview() {
-    const resume = this.previousFollow;
-    this.previousFollow = null;
-    if (resume?.live && this.canFollow()) this.setMode('wss');
-    else if (resume?.auto) {
-      this.autoFollow = true;
-      this.connection();
-    }
-  }
-
-  preview(command, held) {
-    const now = performance.now();
-    if (!this.motion.simulate(command, now, held)) return false;
-    this.refresh();
-    return true;
-  }
-
-  stopPreview() {
-    this.motion.stop();
-    this.refresh();
+    this.setMode('wss');
   }
 
   handleEvent(event) {
     if (event.tipo === 'dispositivo' && event.conectado === false && this.motion.mode === 'wss') {
-      this.setMode('demo');
+      this.setMode('waiting');
       this.notice('La unidad perdió conexión. Activa Seguir WSS para retomar.');
       return;
     }
@@ -174,34 +140,27 @@ export class TwinPanel {
     this.motion.advance(performance.now());
     this.motion.stop();
     this.refresh();
-    if (this.motion.mode === 'wss') {
-      this.motion.awaitingStop = true;
-      await this.stopRemote('Vista detenida.');
-    }
-    else {
-      this.motion.last = { label: 'Detener', source: 'Simulación local' };
-      this.notice('Simulación detenida.');
-      this.refresh();
-    }
+    this.motion.awaitingStop = true;
+    await this.stopRemote('Vista detenida.');
   }
 
   async stopRemote(prefix) {
     const revision = this.revision;
     if (!this.canStop()) {
-      this.setMode('demo');
+      this.setMode('waiting');
       this.notice(prefix + ' No se pudo solicitar la parada física con la sesión actual.');
       return;
     }
     this.notice(prefix + ' Solicitando DETENER…');
     const accepted = await this.requestStop().catch(() => false);
     if (revision !== this.revision) return;
-    if (!accepted) this.setMode('demo');
+    if (!accepted) this.setMode('waiting');
     this.notice(prefix + (accepted ? ' La API aceptó DETENER.' : ' Parada física sin confirmar. Seguimiento desarmado.'));
     if (accepted && this.motion.awaitingStop) {
       clearTimeout(this.stopTimer);
       this.stopTimer = setTimeout(() => {
         if (revision !== this.revision || !this.motion.awaitingStop) return;
-        this.setMode('demo');
+        this.setMode('waiting');
         this.notice('DETENER aceptado por la API. Sin confirmación WSS; seguimiento desarmado.');
       }, 2500);
     }
@@ -241,13 +200,10 @@ export class TwinPanel {
 
   sync() {
     const real = this.motion.mode === 'wss';
-    this.get('demo').setAttribute('aria-pressed', String(!real));
-    this.get('live').setAttribute('aria-pressed', String(real));
-    this.get('live').disabled = !real && !this.canFollow();
-    this.get('mode').textContent = real ? 'REAL · Pose estimada' : 'DEMO local';
-    this.get('local').hidden = real;
-    this.get('local').parentElement.hidden = real && !this.get('notice').textContent;
-    this.get('simulate').disabled = !this.stage;
+    this.get('live').hidden = real || !this.canFollow();
+    this.get('live').disabled = !this.canFollow();
+    this.get('mode').textContent = real ? 'En vivo · Pose estimada' : 'Seguimiento en espera';
+    this.get('stop').disabled = !this.canStop();
     for (const name of ['zoom-in', 'zoom-out', 'reset', 'driver']) this.get(name).disabled = !this.stage;
     const last = this.motion.last;
     const label = last ? last.label + (last.code == null ? '' : ' · ' + last.code) : 'Sin movimientos';

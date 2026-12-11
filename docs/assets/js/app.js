@@ -5,20 +5,20 @@ import { HealthService } from './services/health-service.js';
 import { Catalog } from './domain/catalog.js';
 import { ControlState } from './state/control-state.js';
 import { ControlController } from './controllers/control-controller.js';
-import { ControlView } from './components/control-view.js';
+import { ControlView } from './components/control-view.js?v=final';
 import { Joystick } from './components/joystick.js';
 import { ThemeManager } from './components/theme-manager.js';
 import { BoxLever } from './components/box-lever.js';
 import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
-import { TwinPanel } from './components/twin-panel.js?v=widget';
-import { FloatingTwin } from './components/floating-twin.js?v=access';
-import { PilotPanel } from './components/pilot-panel.js?v=layouts';
+import { TwinPanel } from './components/twin-panel.js?v=final';
+import { FloatingTwin } from './components/floating-twin.js?v=final';
+import { PilotPanel } from './components/pilot-panel.js?v=final';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
-import { FaustoChat } from './components/fausto-chat.js';
+import { FaustoChat } from './components/fausto-chat.js?v=final';
 import { CommercialView } from './components/commercial-view.js';
 import { Showroom } from './components/showroom.js';
 import { notice } from './components/commercial-ui.js';
@@ -51,25 +51,21 @@ class ControlApplication {
       canDrive: () => this.canPilot(),
       onOpen: () => {
         this.navigation.closePanel();
+        this.floatingTwin.reveal();
         if (this.joystick.active || this.lever.active) void this.controller?.stop();
         this.updateControls();
       },
       onClose: () => this.updateControls(),
-      onArm: phase => {
-        if (this.floatingTwin.collapsed) this.floatingTwin.collapse();
-        this.twin.pilotMode(phase === 'remote');
-      },
-      preview: (command, held) => this.twin.preview(command, held),
-      endPreview: () => this.twin.endPreview(),
+      onArm: () => this.twin.follow(),
+      soundState: () => this.feedback?.deviceReportsAux ? this.feedback.aux.ALTERNAR_SONIDO : null,
       send: (command, held) => {
         const item = this.catalog.all().find(row => row.nombre === command);
         if (!item || !this.canPilot() || (this.controller.stopPromise && !this.controller.keepGestureDuringStop)) return false;
         this.controller.requestCommand(item.id_comando, { held });
         return true;
       },
-      stop: (phase, explicit) => {
-        if (phase === 'preview') this.twin.stopPreview();
-        else if (explicit) void this.controller?.stop();
+      stop: explicit => {
+        if (explicit) void this.controller?.stop();
         else void this.controller?.releaseControl({ keepGesture: true });
       },
     });
@@ -114,7 +110,14 @@ class ControlApplication {
         this.navigation.closePanel();
         if (this.joystick.active || this.lever.active) void this.controller.stop();
       },
-      onRun: () => this.updateControls(),
+      onLayer: dialog => {
+        this.floatingTwin.reveal();
+        this.floatingTwin.placeAbove(dialog);
+      },
+      onRun: () => {
+        if (this.fausto?.run) this.twin.follow();
+        this.updateControls();
+      },
       onCatalogChange: () => void this.loadCatalog(),
       stop: () => this.controller.stop(),
     });
@@ -177,7 +180,10 @@ class ControlApplication {
     this.fullscreen.start();
     this.fausto.start();
     this.updateTwinPlacement();
-    this.floatingTwin.openMonitor.addEventListener('click', () => this.navigation.showView('monitor'));
+    this.floatingTwin.openMonitor.addEventListener('click', () => {
+      if (this.fausto.dialog.open) this.fausto.dialog.close();
+      this.navigation.showView('monitor');
+    });
     this.startEffects();
     this.historyResize.observe(this.view.get('monitor-history-body').closest('.history-table-wrap'));
     this.view.text('developer-credit', `Desarrollado por ${CONFIG.author} · ${CONFIG.year}`);

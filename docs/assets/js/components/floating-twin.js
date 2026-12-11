@@ -5,6 +5,7 @@ export class FloatingTwin {
   constructor(document, panel) {
     this.panel = panel;
     this.host = document.getElementById('twin-floating');
+    this.home = this.host.parentElement;
     this.monitorLog = document.getElementById('monitor-log');
     this.handle = document.getElementById('twin-move');
     this.sizeHandle = document.getElementById('twin-resize');
@@ -108,6 +109,26 @@ export class FloatingTwin {
     this.panel.root.hidden = this.collapsed;
     this.fit();
     this.panel.show(!this.collapsed);
+  }
+
+  placeAbove(dialog) {
+    const parent = dialog ?? this.home;
+    if (this.host.parentElement === parent) return;
+    if (this.host.hasAttribute('popover')) {
+      this.host.hidePopover?.();
+      this.host.removeAttribute('popover');
+    }
+    parent.append(this.host);
+    if (dialog && !this.host.hidden && typeof this.host.showPopover === 'function') {
+      this.host.setAttribute('popover', 'manual');
+      try { this.host.showPopover(); }
+      catch { this.host.removeAttribute('popover'); }
+    }
+    this.fit();
+  }
+
+  reveal() {
+    if (!this.host.hidden && this.collapsed) this.collapse();
   }
 
   display(view, { access, allowMonitor }) {

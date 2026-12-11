@@ -15,7 +15,7 @@
   border-radius: 0;
 }
 
-.twin-heading, .twin-toolbar, .twin-local, .twin-view-tools {
+.twin-heading, .twin-toolbar, .twin-view-tools {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -44,14 +44,6 @@
   gap: 6px;
 }
 
-.twin-modes {
-  display: flex;
-  gap: 3px;
-  padding: 2px;
-  border: 1px solid var(--line, #45494e);
-  border-radius: 9px;
-}
-
 .monitor-twin button, .monitor-twin select {
   min-height: 34px;
   padding: 4px 9px;
@@ -76,11 +68,6 @@
 .monitor-twin button:focus-visible, .monitor-twin select:focus-visible, .twin-viewport:focus-visible {
   outline: 2px solid var(--accent, #ffce70);
   outline-offset: -2px;
-}
-
-.twin-modes button {
-  min-height: 29px;
-  border-color: transparent;
 }
 
 .twin-viewport {

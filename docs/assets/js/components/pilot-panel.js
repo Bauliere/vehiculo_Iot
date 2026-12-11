@@ -1,6 +1,6 @@
 import { commandLabel } from '../domain/catalog.js';
-import { TiltInput } from '../pilot/tilt-input.js';
-import { tuning } from '../pilot/config.js';
+import { TiltInput } from '../pilot/tilt-input.js?v=final';
+import { tuning } from '../pilot/config.js?v=final';
 
 const oneShot = new Set(['ALTERNAR_LUCES', 'ALTERNAR_SONIDO']);
 const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
@@ -18,7 +18,11 @@ export class PilotPanel {
       read: (reading, at) => this.read(reading, at),
       describe: status => { this.status(status); this.render(); },
       reset: status => { this.halt(status); this.status(status); },
-      extra: command => { if (this.phase && this.neutralReady && !this.dispatched) this.dispatch(command, false); },
+      toggleSound: () => {
+        if (this.armed && this.neutralReady && !this.dispatched && this.actions.send('ALTERNAR_SONIDO', false)) {
+          this.status('Cambio de sonido solicitado.');
+        }
+      },
     });
     this.launchers = { hands: this.get('open-hands'), tilt: this.get('open-tilt') };
     for (const [source, launcher] of Object.entries(this.launchers)) {
@@ -48,13 +52,9 @@ export class PilotPanel {
       this.status('Mantén el teléfono quieto para calibrar.');
       this.render();
     });
-    this.get('preview').addEventListener('click', () => {
-      if (this.phase === 'preview') this.halt('Prueba detenida.');
-      else this.arm('preview');
-    });
     this.get('arm').addEventListener('click', () => {
-      if (this.phase === 'remote') this.halt('Mando desarmado.');
-      else this.arm('remote');
+      if (this.armed) this.halt('Mando desarmado.');
+      else this.arm();
     });
     this.bindHold();
     this.get('stop').addEventListener('click', () => this.halt('Detenido.', true));
@@ -76,7 +76,7 @@ export class PilotPanel {
     const button = this.get('hold');
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0 || this.holdPointer != null || this.holdKey) return;
-      if (!this.arm('remote')) return;
+      if (!this.arm()) return;
       this.holdPointer = event.pointerId;
       button.setPointerCapture(event.pointerId);
     });
@@ -88,7 +88,7 @@ export class PilotPanel {
     button.addEventListener('keydown', event => {
       if (![' ', 'Enter'].includes(event.key)) return;
       event.preventDefault();
-      if (!event.repeat && !this.holdKey && this.holdPointer == null && this.arm('remote')) this.holdKey = event.key;
+      if (!event.repeat && !this.holdKey && this.holdPointer == null && this.arm()) this.holdKey = event.key;
     });
     button.addEventListener('keyup', event => {
       if (this.holdKey === event.key) this.halt('Mando suelto. Vuelve a neutral.');
@@ -179,7 +179,7 @@ export class PilotPanel {
         }
         this.read({ ...reading, valid: reading.count !== null,
           text: reading.count === null ? 'Muestra una mano' : reading.count + (reading.count === 1 ? ' dedo' : ' dedos') }, at);
-        if (!this.phase && this.get('effects').checked) this.effects?.draw(reading.hands ?? [], at);
+        if (!this.armed && this.get('effects').checked) this.effects?.draw(reading.hands ?? [], at);
       }, signal);
       if (current() && camera) {
         this.camera = camera;
@@ -214,7 +214,10 @@ export class PilotPanel {
     this.loadingSensors = true;
     this.render();
     try {
-      if (await this.tilt.start() && version === this.sensorVersion) this.status('Sensores activos. Pulsa Calibrar.');
+      const capabilities = await this.tilt.start();
+      if (capabilities && version === this.sensorVersion) {
+        this.status(capabilities.motion ? 'Sensores activos. Pulsa Calibrar.' : 'Pulsa Calibrar. Activa el permiso de movimiento para alternar el sonido al agitar.');
+      }
     } catch (error) {
       if (this.sensorVersion === version) this.status(error.message);
     } finally {
@@ -228,8 +231,8 @@ export class PilotPanel {
       this.tilt.clear();
       this.status('Llegaron pocas lecturas estables. Deja el móvil quieto y vuelve a calibrar.');
     }
-    if (now - this.lastReading <= (this.source === 'hands' ? 325 : tuning.staleMs)) return;
-    if (this.phase) this.halt('Se perdió la lectura. Vuelve a neutral y habilita el mando.');
+    if (now - this.lastReading <= (this.source === 'hands' ? tuning.handStaleMs : tuning.staleMs)) return;
+    if (this.armed) this.halt('Se perdió la lectura. Vuelve a neutral y habilita el mando.');
     if (this.neutralReady) {
       this.neutralReady = false;
       this.neutralSince = null;
@@ -237,74 +240,84 @@ export class PilotPanel {
     }
   }
 
-  arm(phase) {
-    if (!this.neutralReady || (phase === 'remote' && !this.actions.canDrive())) return false;
-    if (this.phase) this.halt();
-    this.phase = phase;
-    this.awaitingNeutral = false;
+  arm() {
+    if (!this.neutralReady || !this.actions.canDrive()) return false;
+    if (this.armed) this.halt();
+    this.armed = true;
+    this.candidate = null;
     this.ignoreInitialFist = this.source === 'hands' && this.lastHandCommand === 'DETENER';
     this.effects?.stop();
-    this.actions.onArm(phase);
-    this.status(phase === 'remote' ? 'Mando del carrito habilitado.' : 'Prueba en el gemelo.');
+    this.actions.onArm();
+    this.status('Mando del carrito habilitado.');
     this.render();
     return true;
   }
 
   read(reading, now) {
-    if (reading.valid === false) { this.checkFreshness(); return; }
+    const hands = this.source === 'hands';
+    const staleMs = hands ? tuning.handStaleMs : tuning.staleMs;
+    if (reading.valid === false) {
+      write(this.get('measurement'), reading.text ?? 'Sin lectura');
+      this.candidate = null;
+      this.neutralSince = null;
+      this.confirmProgress(0, null);
+      this.checkFreshness();
+      return;
+    }
+    if (now - this.lastReading > staleMs) {
+      if (this.armed) this.halt('Se perdió la lectura. Vuelve a neutral y habilita el mando.');
+      this.neutralSince = null;
+    }
     this.lastReading = now;
     const previousNeutral = this.neutralReady;
     this.neutralSince = reading.neutral ? this.neutralSince ?? now : null;
     this.neutralReady = this.neutralSince !== null && now - this.neutralSince >= tuning.neutralMs;
     write(this.get('measurement'), reading.text);
     const command = reading.command ?? null;
-    const hands = this.source === 'hands';
     if (hands) this.lastHandCommand = command;
     else this.updatePhone(reading.angles);
     if (command !== 'DETENER') this.ignoreInitialFist = false;
-    if (this.phase && (reading.conflict || (command === 'DETENER' && !this.ignoreInitialFist))) {
+    if (this.armed && (reading.conflict || (command === 'DETENER' && !this.ignoreInitialFist))) {
       this.halt(reading.conflict ? 'Inclinación diagonal. Vuelve a neutral y rearma.' : 'Detenido con cero dedos.', command === 'DETENER');
       return;
     }
-    if (this.neutralReady) this.awaitingNeutral = false;
-    if (this.phase && this.dispatched && command !== this.dispatched) {
+    if (this.armed && this.dispatched && command !== this.dispatched) {
       this.releaseMovement();
-      this.awaitingNeutral = !hands && !this.neutralReady;
     }
     if (command !== this.candidate) {
       this.candidate = command;
       this.candidateAt = now;
     }
-    const stable = now - this.candidateAt >= (this.source === 'hands' ? 250 : tuning.stableMs);
-    if (this.phase && command && command !== 'DETENER' && stable && !this.dispatched && !this.awaitingNeutral) {
-      this.dispatch(command, !oneShot.has(command));
-    }
+    const duration = hands ? tuning.handConfirmMs : tuning.stableMs;
+    const elapsed = Math.max(0, now - this.candidateAt);
+    const pending = this.armed && command && command !== 'DETENER' && !this.dispatched;
+    if (hands) this.confirmProgress(pending ? elapsed : 0, pending ? command : null);
+    if (pending && elapsed >= duration) this.dispatch(command, !oneShot.has(command));
     if (previousNeutral !== this.neutralReady) this.render();
   }
 
   dispatch(command, held) {
-    const accepted = this.phase === 'preview'
-      ? this.actions.preview(command, held) : this.actions.send(command, held);
+    const accepted = this.actions.send(command, held);
     if (!accepted) {
-      if (this.phase === 'remote') this.halt('No se pudo emitir la orden. Revisa la conexión y rearma.');
+      this.halt('No se pudo emitir la orden. Revisa la conexión y rearma.');
       return;
     }
     this.dispatched = command;
     this.held = held;
-    this.awaitingNeutral = true;
+    this.confirmProgress(0, null);
     this.status(commandLabel(command));
   }
 
   releaseMovement() {
-    if (this.held) this.actions.stop(this.phase, false);
+    if (this.held) this.actions.stop(false);
     this.dispatched = null;
     this.held = false;
   }
 
   halt(reason = '', explicit = false) {
-    const phase = this.phase;
+    const armed = this.armed;
     const held = this.held;
-    this.phase = null;
+    this.armed = false;
     const pointer = this.holdPointer;
     this.holdPointer = null;
     this.holdKey = null;
@@ -312,16 +325,24 @@ export class PilotPanel {
     this.dispatched = null;
     this.candidate = null;
     this.held = false;
-    this.awaitingNeutral = true;
-    if (phase && (held || explicit)) this.actions.stop(phase, explicit);
-    if (phase === 'preview') this.actions.endPreview();
+    this.confirmProgress(0, null);
+    if (armed && (held || explicit)) this.actions.stop(explicit);
     if (reason) this.status(reason);
     this.render();
   }
 
   connection() {
-    if (this.phase === 'remote' && !this.actions.canDrive()) this.halt('Mando desarmado. Revisa la conexión o la actividad de la unidad.');
+    if (this.armed && !this.actions.canDrive()) this.halt('Mando desarmado. Revisa la conexión o la actividad de la unidad.');
     else if (this.dialog.open) this.render();
+  }
+
+  confirmProgress(elapsed, command) {
+    const element = this.get('confirmation-progress');
+    const label = this.get('confirmation-label');
+    element.hidden = label.hidden = !command;
+    if (!command) return;
+    element.value = Math.min(tuning.handConfirmMs, elapsed);
+    write(label, commandLabel(command));
   }
 
   updatePhone(angles) {
@@ -329,6 +350,7 @@ export class PilotPanel {
     const limit = value => Math.max(-58, Math.min(58, value));
     phone.style.setProperty('--phone-pitch', limit(angles?.pitch ?? 0) + 'deg');
     phone.style.setProperty('--phone-roll', limit(angles?.roll ?? 0) + 'deg');
+    phone.style.setProperty('--phone-twist', (angles?.twist ?? 0) + 'deg');
   }
 
   render() {
@@ -340,17 +362,20 @@ export class PilotPanel {
     this.get('hand-controls').hidden = !hands;
     this.get('tilt-controls').hidden = hands;
     this.get('guide').hidden = !hands;
+    this.get('tilt-guide').hidden = hands;
+    const sound = this.get('sound-status');
+    sound.hidden = hands;
+    const reported = this.actions.soundState();
+    write(sound, 'Sonido · ' + (reported === null ? 'Sin estado de la ESP' : reported ? 'Encendido' : 'Apagado'));
     write(this.get('camera'), this.camera || this.loadingCamera ? 'Apagar cámara' : 'Activar cámara');
     write(this.get('sensors'), this.tilt.sensors.active || this.loadingSensors ? 'Apagar sensores' : 'Activar sensores');
     this.get('calibrate').disabled = !this.tilt.sensors.active;
-    this.get('preview').disabled = this.phase !== 'preview' && !this.neutralReady;
-    write(this.get('preview'), this.phase === 'preview' ? 'Salir de la prueba' : 'Probar en el gemelo');
     this.get('arm').hidden = !hands;
     this.get('hold').hidden = hands;
-    this.get('arm').disabled = this.phase !== 'remote' && (!this.neutralReady || !this.actions.canDrive());
-    write(this.get('arm'), this.phase === 'remote' ? 'Desarmar gestos' : 'Activar gestos en carrito');
-    this.get('hold').disabled = this.phase !== 'remote' && (!this.neutralReady || !this.actions.canDrive());
-    this.get('hold').setAttribute('aria-pressed', String(!hands && this.phase === 'remote'));
-    write(this.get('mode'), this.phase === 'remote' ? 'Carrito · armado' : this.phase === 'preview' ? 'Prueba local' : 'Desarmado');
+    this.get('arm').disabled = !this.armed && (!this.neutralReady || !this.actions.canDrive());
+    write(this.get('arm'), this.armed ? 'Desarmar gestos' : 'Activar gestos en carrito');
+    this.get('hold').disabled = !this.armed && (!this.neutralReady || !this.actions.canDrive());
+    this.get('hold').setAttribute('aria-pressed', String(!hands && this.armed));
+    write(this.get('mode'), this.armed ? 'Carrito · armado' : 'Desarmado');
   }
 }

@@ -7,7 +7,7 @@
 <link rel="icon" href="./assets/images/favicon.ico" type="image/x-icon"><link rel="stylesheet" href="./assets/vendor/bootstrap.min.css"><link rel="stylesheet" href="./assets/css/styles.css">
 <link rel="stylesheet" href="./assets/vendor/iot-effects.css">
 <link rel="stylesheet" href="./assets/css/effects.css">
-<link rel="stylesheet" href="./assets/css/fausto.css"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=widget"><link rel="stylesheet" href="./assets/css/pilot.css?v=panel"><script type="module" src="./assets/js/app.js?v=pilot-panels"></script>
+<link rel="stylesheet" href="./assets/css/fausto.css?v=final"><link rel="stylesheet" href="./assets/css/commercial.css"><link rel="stylesheet" href="./assets/css/twin.css?v=final"><link rel="stylesheet" href="./assets/css/pilot.css?v=final"><script type="module" src="./assets/js/app.js?v=pilot-final"></script>
 </head>
 <body>
 <div id="slats-effect" aria-hidden="true"></div>
@@ -68,7 +68,7 @@
 <button id="stop-button" data-cursor-ignore class="stop-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>DETENER</span><small>Parada prioritaria</small></button>
 </section>
 <div class="control-dock" role="group" aria-label="Funciones del vehículo">
-  <div id="extra-controls" class="extra-controls" role="group" aria-label="Luces y sonido"><button class="extra-control" type="button" data-placeholder="true" disabled><svg aria-hidden="true"><use href="#icon-light"/></svg><span>Luces</span></button><button class="extra-control" type="button" data-placeholder="true" disabled><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>Sonido</span></button></div>
+  <div id="extra-controls" class="extra-controls" role="group" aria-label="Luces"><button class="extra-control" type="button" data-placeholder="true" disabled><svg aria-hidden="true"><use href="#icon-light"/></svg><span>Luces</span></button></div>
   <div class="guided-controls" role="group" aria-label="Recorridos y otros mandos">
     <button class="dock-button" id="demo-open" data-cursor-target data-open-panel="demo" type="button"><svg aria-hidden="true"><use href="#icon-demo"/></svg><span>Recorridos</span></button>
     <button class="dock-button" id="commands-open" type="button" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#icon-pulse"/></svg><span>Comandos</span></button>
@@ -88,11 +88,11 @@
 <div class="monitor-heading"><div><h1 class="rb-warp-shell"><span id="monitor-vehicle" data-warp-title>Máquina de carga</span><span class="rb-warp" aria-hidden="true"></span></h1></div><button id="activity-open" data-cursor-target type="button" class="icon-button" data-open-panel="activity" aria-label="Última acción: ver confirmaciones"><svg aria-hidden="true"><use href="#icon-pulse"/></svg><span>Última acción</span></button></div>
 <section id="digital-twin" class="monitor-twin" hidden aria-labelledby="twin-title">
   <header class="twin-heading">
-    <div><h2 id="twin-title">Gemelo digital</h2><p id="twin-mode">DEMO local</p></div>
-    <div class="twin-actions"><div class="twin-modes" role="group" aria-label="Modo del gemelo">
-      <button id="twin-demo" type="button" aria-pressed="true">Demo local</button>
-      <button id="twin-live" type="button" aria-pressed="false" disabled>Seguir WSS</button>
-    </div><button id="twin-stop" type="button">Detener</button></div>
+    <div><h2 id="twin-title">Gemelo digital</h2><p id="twin-mode">Esperando conexión WSS</p></div>
+    <div class="twin-actions">
+      <button id="twin-live" type="button" disabled>Seguir WSS</button>
+      <button id="twin-stop" type="button">Detener</button>
+    </div>
   </header>
   <div id="twin-viewport" class="twin-viewport" role="group" aria-label="Modelo 3D. Arrastra o usa las flechas para girar. Usa más o menos para cambiar el zoom." tabindex="0">
     <p id="twin-loading" class="twin-loading" role="status">Cargando el modelo 3D…</p>
@@ -110,8 +110,7 @@
     </div>
   </div>
   <div class="twin-toolbar">
-    <div id="twin-local" class="twin-local"><select id="twin-command" aria-label="Movimiento para simular"></select><button id="twin-simulate" type="button">Simular</button></div>
-    <p id="twin-notice" class="twin-notice" role="status">Usa los mandos locales para probar la vista.</p>
+    <p id="twin-notice" class="twin-notice" role="status">Esperando conexión de la unidad.</p>
   </div>
 </section>
 <div id="monitor-log" class="monitor-log">
@@ -188,21 +187,28 @@
         <div id="pilot-tilt-controls" class="pilot-options" hidden>
           <button id="pilot-sensors" class="btn btn-outline-soft" type="button">Activar sensores</button>
           <button id="pilot-calibrate" class="btn btn-outline-soft" type="button" disabled>Calibrar</button>
-          <p>Inclina el teléfono para dirigir. Una sacudida vertical breve desde neutral mueve la caja.</p>
+          <p>Inclina el teléfono para dirigir. Mantén la postura para continuar y vuelve a neutral para detenerte.</p>
         </div>
         <div class="pilot-readout">
           <p class="pilot-reading" id="pilot-measurement">—</p>
           <p id="pilot-status" class="pilot-status" role="status"></p>
+          <p id="pilot-sound-status" class="pilot-status" hidden>Sonido · Sin estado de la ESP</p>
+          <p id="pilot-confirmation-label" class="pilot-confirmation-label" hidden></p>
+          <progress id="pilot-confirmation-progress" max="1500" value="0" aria-label="Confirma el gesto durante un segundo y medio" hidden></progress>
         </div>
         <div class="pilot-options pilot-actions">
-          <button id="pilot-preview" class="btn btn-outline-soft" type="button" disabled>Probar en el gemelo</button>
           <button id="pilot-arm" class="btn btn-mint" type="button" disabled>Activar gestos en carrito</button>
           <button id="pilot-hold" class="btn btn-mint" type="button" hidden disabled>Mantén para mover</button>
           <button id="pilot-stop" class="btn btn-outline-soft pilot-stop" type="button">Detener</button>
         </div>
+        <dl id="pilot-tilt-guide" class="pilot-tilt-guide" hidden>
+          <dt>Giro rápido a la derecha</dt><dd>Mantén el teléfono cerca de 90° para subir la caja.</dd>
+          <dt>Giro rápido a la izquierda</dt><dd>Mantén el teléfono cerca de 90° para bajar la caja.</dd>
+          <dt>Sacudida rápida</dt><dd>Vuelve a neutral y agita el teléfono para alternar el sonido.</dd>
+        </dl>
         <details id="pilot-guide" open>
           <summary>Guía de dedos</summary>
-          <p>Suma los dedos que ve la cámara. Muestra un puño o al menos nueve dedos para habilitar. Cierra las manos visibles para detener.</p>
+          <p>Suma los dedos de una o dos manos y mantén el gesto 1,5 s para confirmarlo. Muestra un puño o al menos nueve dedos para habilitar. Cero dedos detiene al instante.</p>
           <ul><li>1 · Avanzar</li><li>2 · Retroceder</li><li>3 · Izquierda</li><li>4 · Derecha</li><li>5 · Subir caja</li><li>6 · Bajar caja</li><li>7 · Luces</li><li>8 · Sonido</li></ul>
           <p id="pilot-effects-help">Con el mando desarmado, mantén la pinza izquierda 2 s para Sandevistan o junta los dedos de una palma abierta para Mei Mei.</p>
         </details>
@@ -230,17 +236,6 @@
     <div><h2 id="fausto-heading">Fausto.IA</h2><p>Asistente del carrito</p></div>
     <button type="button" id="fausto-close" class="icon-button" aria-label="Cerrar Fausto.IA"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
   </header>
-  <div class="fausto-practice-toolbar">
-    <label class="fausto-practice-toggle"><input id="fausto-practice-toggle" type="checkbox"> Modo práctica 5.3</label>
-    <label id="fausto-provider-label" hidden>Proveedor
-      <select id="fausto-provider">
-        <option value="gemini">Gemini</option>
-        <option value="groq">Groq</option>
-        <option value="openai">OpenAI · Luna</option>
-        <option value="local">Texto local</option>
-      </select>
-    </label>
-  </div>
   <div class="fausto-chat" id="fausto-chat">
     <div class="fausto-messages" id="fausto-messages" role="log" aria-label="Conversación" aria-live="polite">
       <p class="fausto-message">Dime qué quieres que haga el carrito. Puedes hablarme o escribir.</p>
@@ -262,15 +257,6 @@
       </div>
     </form>
   </div>
-  <section id="fausto-practice-panel" class="fausto-confirmation fausto-practice-panel" hidden aria-label="Simulador de voz">
-    <div><strong id="fausto-practice-state" role="status">Desarmado</strong><span id="fausto-practice-meta"></span></div>
-    <p id="fausto-practice-proposal" hidden></p>
-    <div class="fausto-confirmation-actions">
-      <button type="button" id="fausto-practice-arm" class="btn btn-outline-soft" aria-pressed="false">Habilitar simulación</button>
-      <button type="button" id="fausto-practice-cancel" class="btn btn-outline-soft" disabled>Cancelar</button>
-      <button type="button" id="fausto-practice-confirm" class="btn btn-mint" disabled>Confirmar</button>
-    </div>
-  </section>
   <p id="fausto-status" class="fausto-status" role="status"></p>
   <form id="fausto-form" class="fausto-composer">
     <textarea id="fausto-input" rows="1" maxlength="500" placeholder="Escribe una instrucción…" aria-label="Instrucción para Fausto.IA"></textarea>

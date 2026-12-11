@@ -3,8 +3,7 @@ export const tuning = Object.freeze({
   yawEnter: 28,
   neutral: 10, stableMs: 360, neutralMs: 220,
   filterMs: 140, staleMs: 450, calibrationMs: 520, calibrationSpread: 3.5,
-  shakeStart: 7.2, shakeBrake: 3.2, shakeMinMs: 100, shakeMaxMs: 300,
-  shakeLockMs: 950, pulseMs: 500
+  handConfirmMs: 1500, handStaleMs: 325
 });
 
 // Nombres del catálogo verificado de la unidad 1. Los IDs se resuelven desde REST.
