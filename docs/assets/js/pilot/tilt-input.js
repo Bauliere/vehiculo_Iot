@@ -1,14 +1,12 @@
-import { tuning } from './config.js';
-import { createNeutral, fresh, interpretOrientation, relativeOrientation, smoothRelative, validOrientation } from './orientation-engine.js';
-import { SensorManager } from './sensor-manager.js';
-import { QuarterTurn, screenTwist, SoundShake } from './phone-gestures.js';
+import { createNeutral, interpretOrientation, relativeOrientation, smoothRelative, validOrientation } from './orientation-engine.js';
+import { SensorManager } from './sensor-manager.js?v=tilt-aux';
+import { QuarterTurn, screenTwist } from './phone-gestures.js?v=tilt-aux';
 
 export class TiltInput {
-  constructor({ read, describe, reset, toggleSound }) {
-    Object.assign(this, { read, describe, reset, toggleSound });
+  constructor({ read, describe, reset }) {
+    Object.assign(this, { read, describe, reset });
     this.turn = new QuarterTurn();
-    this.shake = new SoundShake();
-    this.sensors = new SensorManager(sample => this.orientation(sample), sample => this.acceleration(sample), () => {
+    this.sensors = new SensorManager(sample => this.orientation(sample), () => {
       if (this.samples) {
         this.clear();
         this.reset('Cambió la pantalla durante la calibración. Calibra de nuevo.');
@@ -27,12 +25,9 @@ export class TiltInput {
     this.neutral = null;
     this.relative = null;
     this.reference = null;
-    this.sample = null;
     this.prior = null;
     this.samples = null;
     this.turn.reset();
-    this.shake.reset();
-    this.flat = false;
   }
 
   calibrate(now) {
@@ -43,7 +38,6 @@ export class TiltInput {
 
   orientation(sample) {
     if (!validOrientation(sample)) return;
-    this.sample = sample;
     if (this.samples) {
       this.samples.push(sample);
       if (sample.at - this.samples[0].at > 750) this.samples.shift();
@@ -63,21 +57,12 @@ export class TiltInput {
     const angles = this.relative;
     const reading = interpretOrientation(angles, this.prior);
     this.prior = turn.suppress ? null : reading.name;
-    this.flat = !turn.suppress && reading.neutral;
     this.read({
       angles: angles ? { ...angles, twist } : angles,
       command: turn.suppress ? turn.command : reading.name,
-      neutral: this.flat, conflict: !turn.suppress && reading.kind === 'conflict',
+      neutral: !turn.suppress && reading.neutral, conflict: !turn.suppress && reading.kind === 'conflict',
       text: angles ? 'Frente ' + Math.round(angles.pitch) + '° · Lado ' + Math.round(angles.roll) + '°' +
         (twist === null ? '' : ' · Giro ' + Math.round(twist) + '°') : reading.label,
     }, sample.at);
-  }
-
-  acceleration(sample) {
-    if (!this.flat || !fresh(this.sample, sample.linear?.at, tuning)) {
-      this.shake.read(null);
-      return;
-    }
-    if (this.shake.read(sample.linear)) this.toggleSound();
   }
 }

@@ -1,8 +1,9 @@
 import { commandLabel } from '../domain/catalog.js';
-import { TiltInput } from '../pilot/tilt-input.js?v=hands-1s';
+import { TiltInput } from '../pilot/tilt-input.js?v=tilt-aux';
 import { tuning } from '../pilot/config.js?v=hands-1s';
 
-const oneShot = new Set(['ALTERNAR_LUCES', 'ALTERNAR_SONIDO']);
+const auxiliaries = { lights: 'ALTERNAR_LUCES', sound: 'ALTERNAR_SONIDO' };
+const oneShot = new Set(Object.values(auxiliaries));
 const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
 const handNeutral = 'Muestra un puño o al menos nueve dedos para habilitar.';
 
@@ -19,11 +20,6 @@ export class PilotPanel {
       read: (reading, at) => this.read(reading, at),
       describe: status => { this.status(status); this.render(); },
       reset: status => { this.halt(status); this.status(status); },
-      toggleSound: () => {
-        if (this.armed && this.neutralReady && !this.dispatched && this.actions.send('ALTERNAR_SONIDO', false)) {
-          this.status('Cambio de sonido solicitado.');
-        }
-      },
     });
     this.launchers = { hands: this.get('open-hands'), tilt: this.get('open-tilt') };
     for (const [source, launcher] of Object.entries(this.launchers)) {
@@ -44,6 +40,15 @@ export class PilotPanel {
     });
     this.get('camera').addEventListener('click', () => void this.toggleCamera());
     this.get('sensors').addEventListener('click', () => void this.toggleSensors());
+    for (const [key, command] of Object.entries(auxiliaries)) {
+      const button = this.get(key);
+      button.addEventListener('click', () => {
+        if (this.source !== 'tilt' || this.armed || button.disabled) return;
+        this.status(this.actions.send(command, false)
+          ? commandLabel(command) + ' · cambio solicitado.'
+          : 'Espera a que termine la orden anterior.');
+      });
+    }
     this.get('calibrate').addEventListener('click', () => {
       this.halt();
       this.lastReading = -Infinity;
@@ -215,9 +220,8 @@ export class PilotPanel {
     this.loadingSensors = true;
     this.render();
     try {
-      const capabilities = await this.tilt.start();
-      if (capabilities && version === this.sensorVersion) {
-        this.status(capabilities.motion ? 'Sensores activos. Pulsa Calibrar.' : 'Pulsa Calibrar. Activa el permiso de movimiento para alternar el sonido al agitar.');
+      if (await this.tilt.start() && version === this.sensorVersion) {
+        this.status('Sensores activos. Pulsa Calibrar.');
       }
     } catch (error) {
       if (this.sensorVersion === version) this.status(error.message);
@@ -375,10 +379,18 @@ export class PilotPanel {
     this.get('tilt-controls').hidden = hands;
     this.get('guide').hidden = !hands;
     this.get('tilt-guide').hidden = hands;
-    const sound = this.get('sound-status');
-    sound.hidden = hands;
-    const reported = this.actions.soundState();
-    write(sound, 'Sonido · ' + (reported === null ? 'Sin estado de la ESP' : reported ? 'Encendido' : 'Apagado'));
+    if (!hands) {
+      const available = !this.armed && this.actions.canDrive();
+      for (const [key, command] of Object.entries(auxiliaries)) {
+        const button = this.get(key);
+        const reported = this.actions.auxState(command);
+        button.disabled = !available || !this.actions.hasCommand(command);
+        if (reported === null) button.removeAttribute('aria-pressed');
+        else button.setAttribute('aria-pressed', String(reported));
+        write(this.get(key + '-status'), reported === null ? 'Sin estado'
+          : key === 'lights' ? (reported ? 'Encendidas' : 'Apagadas') : (reported ? 'Encendido' : 'Apagado'));
+      }
+    }
     write(this.get('camera'), this.camera || this.loadingCamera ? 'Apagar cámara' : 'Activar cámara');
     write(this.get('sensors'), this.tilt.sensors.active || this.loadingSensors ? 'Apagar sensores' : 'Activar sensores');
     this.get('calibrate').disabled = !this.tilt.sensors.active;

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QuarterTurn, screenTwist, SoundShake } from '../assets/js/pilot/phone-gestures.js';
+import { QuarterTurn, screenTwist } from '../assets/js/pilot/phone-gestures.js';
 import { PilotPanel } from '../assets/js/components/pilot-panel.js';
+import { TiltInput } from '../assets/js/pilot/tilt-input.js';
 
 const flat = (alpha, at = 0) => ({ alpha, at, beta: 0, gamma: 0, screen: 0 });
 
@@ -16,11 +17,11 @@ test('el giro relativo distingue derecha e izquierda y cruza el cero de brújula
 test('el giro de caja requiere inicio rápido y mantiene el comando solo cerca de 90°', () => {
   const turn = new QuarterTurn();
   turn.read(0, 0);
-  assert.deepEqual(turn.read(40, 110), { command: null, suppress: true });
+  assert.deepEqual(turn.read(40, 110), { command: null, suppress: false });
   assert.equal(turn.read(86, 275).command, null);
   assert.equal(turn.read(91, 385).command, 'SUBIR_CAJA');
   assert.equal(turn.read(70, 900).command, 'SUBIR_CAJA');
-  assert.equal(turn.read(30, 980).command, null);
+  assert.deepEqual(turn.read(30, 980), { command: null, suppress: true });
   turn.read(0, 1040);
   turn.read(-88, 1300);
   assert.equal(turn.read(-92, 1410).command, 'BAJAR_CAJA');
@@ -30,16 +31,19 @@ test('el giro de caja requiere inicio rápido y mantiene el comando solo cerca d
   assert.equal(turn.read(90, 2490).command, null);
 });
 
-test('cada sacudida requiere impulsos opuestos y emite un solo cambio', () => {
-  const shake = new SoundShake();
-  const impulse = (at, x) => shake.read({ at, x, y: 0, z: 0 });
-  assert.equal(impulse(10, 13), false);
-  assert.equal(impulse(90, 13), false);
-  assert.equal(impulse(120, -14), true);
-  assert.equal(impulse(235, 15), false);
-  assert.equal(impulse(570, -15), false);
-  assert.equal(impulse(1510, -13), false);
-  assert.equal(impulse(1640, 15), true);
+test('la inclinación lateral con el móvil erguido permite dirigir incluso si también mide giro', () => {
+  const readings = [];
+  const input = new TiltInput({ read: reading => readings.push(reading), describe: () => {} });
+  const sample = (at, beta, gamma) => input.orientation({ alpha: null, beta, gamma, screen: 0, at });
+  input.calibrate(0);
+  for (let at = 0; at <= 700; at += 25) sample(at, 80, 0);
+  for (let at = 725; at <= 1500; at += 25) sample(at, 44, -65);
+  assert.ok(readings.at(-1).angles.twist < -40);
+  assert.equal(readings.at(-1).command, 'GIRAR_IZQUIERDA');
+  for (let at = 1525; at <= 1900; at += 25) sample(at, 80, 0);
+  for (let at = 1925; at <= 2700; at += 25) sample(at, 44, 65);
+  assert.equal(readings.at(-1).command, 'GIRAR_DERECHA');
+  assert.equal(readings.some(({ command }) => command === 'SUBIR_CAJA' || command === 'BAJAR_CAJA'), false);
 });
 
 test('una postura se confirma en 1000 ms, conserva el movimiento y resetea el contador al cambiar', () => {

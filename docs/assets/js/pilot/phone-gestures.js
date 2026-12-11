@@ -42,11 +42,12 @@ export class QuarterTurn {
     this.candidate = null;
     this.reachedAt = null;
     this.active = null;
+    this.returning = false;
   }
 
   read(degrees, now) {
     if (!Number.isFinite(degrees)) {
-      const suppress = Boolean(this.active || this.candidate);
+      const suppress = Boolean(this.active || this.returning);
       this.reset();
       return { command: null, suppress };
     }
@@ -59,8 +60,11 @@ export class QuarterTurn {
     }
     if (this.active) {
       if (direction === this.active && size >= 65 && size <= 116) return { command: this.active, suppress: true };
-      this.reset();
+      this.active = null;
+      this.returning = true;
     }
+    if (this.returning) return { command: null, suppress: true };
+    // Between neutral and a near-quarter turn, the lateral tilt can steer.
     if (size >= 21 && !this.candidate && this.neutralAt !== null) this.candidate = direction;
     if (this.candidate) {
       const aligned = direction === this.candidate && size >= 74 && size <= 110;
@@ -70,31 +74,6 @@ export class QuarterTurn {
         if (now - this.reachedAt >= 90) this.active = direction;
       }
     }
-    return { command: this.active, suppress: size >= 18 };
-  }
-}
-
-export class SoundShake {
-  constructor() { this.reset(); }
-
-  reset() {
-    this.energy = null;
-    this.until = 0;
-  }
-
-  read(sample) {
-    const { x, y, z, at } = sample ?? {};
-    if (at < this.until) return false;
-    if (![x, y, z, at].every(Number.isFinite)) { this.energy = null; return false; }
-    const length = Math.hypot(x, y, z);
-    const previous = this.energy;
-    if (previous && at - previous.at > 290) this.energy = null;
-    if (length < 10) return false;
-    if (!this.energy) { this.energy = { x, y, z, at, length }; return false; }
-    const reversed = (x * previous.x + y * previous.y + z * previous.z) / (length * previous.length);
-    if (at - previous.at < 65 || reversed > -.64) return false;
-    this.energy = null;
-    this.until = at + 1300;
-    return true;
+    return { command: this.active, suppress: size >= 65 };
   }
 }

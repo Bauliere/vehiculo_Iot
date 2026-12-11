@@ -14,7 +14,7 @@ import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
 import { TwinPanel } from './components/twin-panel.js?v=terrain';
 import { FloatingTwin } from './components/floating-twin.js?v=hands-1s';
-import { PilotPanel } from './components/pilot-panel.js?v=hands-1s';
+import { PilotPanel } from './components/pilot-panel.js?v=tilt-aux';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
@@ -61,7 +61,8 @@ class ControlApplication {
         this.updateControls();
       },
       onArm: () => this.twin.follow(),
-      soundState: () => this.feedback?.deviceReportsAux ? this.feedback.aux.ALTERNAR_SONIDO : null,
+      auxState: command => this.feedback?.deviceReportsAux ? this.feedback.aux[command] : null,
+      hasCommand: command => this.catalog.all().some(item => item.nombre === command),
       send: (command, held) => {
         const item = this.catalog.all().find(row => row.nombre === command);
         if (!item || !this.canPilot() || (this.controller.stopPromise && !this.controller.keepGestureDuringStop)) return false;

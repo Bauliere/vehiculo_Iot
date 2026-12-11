@@ -217,6 +217,12 @@ html:has(.pilot-dialog[open]) {
 .pilot-options .btn { min-height: 42px; font-size: .85rem; padding: 6px 9px; }
 .pilot-actions { flex-wrap: nowrap; }
 .pilot-actions .btn { flex: 1; }
+.pilot-options button { user-select: none; -webkit-user-select: none; }
+.pilot-auxiliaries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pilot-auxiliaries .btn { flex-direction: column; gap: 2px; touch-action: manipulation; line-height: 1.1; }
+.pilot-auxiliaries small { font-size: .72rem; color: var(--muted); }
+.pilot-auxiliaries [aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); }
+.pilot-auxiliaries .btn:active { background-color: var(--surface); }
 #pilot-tilt-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pilot-options .pilot-stop { color: var(--danger); border-color: currentColor; }
 .pilot-effects-option { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
@@ -328,6 +334,10 @@ html:has(.pilot-dialog[open]) {
   .twin-resize { min-width: 42px; min-height: 42px; }
 }
 
+@media (max-width: 900px) and (orientation: portrait) {
+  .workspace > .pilot-workspace { align-self: stretch; }
+}
+
 @media (max-width: 640px) {
   .pilot-dialog { --pilot-edge: 8px; width: calc(100vw - 16px); }
   .pilot-card { height: min(690px, calc(100dvh - 2 * var(--pilot-edge))); padding: 10px; }
@@ -397,12 +407,4 @@ html:has(.pilot-dialog[open]) {
   accent-color: var(--accent);
 }
 
-.pilot-tilt-guide {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  color: var(--muted);
-}
-
-.pilot-tilt-guide dt { color: var(--text); }
-.pilot-tilt-guide dd { margin: 0 0 4px; }
+.pilot-guides .pilot-tilt-guide { margin-top: 7px; }
