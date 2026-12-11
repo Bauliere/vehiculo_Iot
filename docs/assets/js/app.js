@@ -5,7 +5,7 @@ import { HealthService } from './services/health-service.js';
 import { Catalog } from './domain/catalog.js';
 import { ControlState } from './state/control-state.js';
 import { ControlController } from './controllers/control-controller.js';
-import { ControlView } from './components/control-view.js?v=final';
+import { ControlView } from './components/control-view.js?v=sound';
 import { Joystick } from './components/joystick.js';
 import { ThemeManager } from './components/theme-manager.js';
 import { BoxLever } from './components/box-lever.js';

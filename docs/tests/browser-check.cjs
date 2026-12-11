@@ -186,7 +186,7 @@ let browser, activePage;
         await region.evaluate(el => { el.scrollTop = 0; });
         return;
       }
-      const selectors = control ? ['#joystick','#box-lever','#stop-button','.control-dock','#background-button','#demo-open','#fausto-open','#fullscreen-button','[data-command-id="7"]'] : ['.latest-panel','.history-table','#history-prev','#history-next'];
+      const selectors = control ? ['#joystick','#box-lever','#stop-button','.control-dock','#background-button','#demo-open','#fausto-open','#fullscreen-button','[data-command-id="7"]','[data-command-id="8"]'] : ['.latest-panel','.history-table','#history-prev','#history-next'];
       for (const selector of selectors) {
         const element=page.locator(selector), box=await element.boundingBox();
         assert.ok(await element.isVisible(),`${name}: ${selector} visible`);

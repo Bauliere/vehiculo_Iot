@@ -35,12 +35,12 @@ export class ControlView {
   commands(commands, onCommand) {
     const container = this.get('extra-controls');
     const additional = this.get('additional-controls');
-    const light = 'ALTERNAR_LUCES';
+    const auxiliaries = ['ALTERNAR_LUCES', 'ALTERNAR_SONIDO'];
     const box = ['SUBIR_CAJA', 'BAJAR_CAJA'];
     const leverAvailable = box.every(name => commands.some(command => command.nombre === name));
     container.replaceChildren();
     additional.replaceChildren();
-    for (const command of commands.filter(command => command.nombre === light)) {
+    for (const command of commands.filter(command => auxiliaries.includes(command.nombre))) {
       const button = this.document.createElement('button');
       button.type = 'button';
       button.className = 'extra-control';
@@ -50,7 +50,7 @@ export class ControlView {
       const symbol = this.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       symbol.setAttribute('aria-hidden', 'true');
       const icon = this.document.createElementNS('http://www.w3.org/2000/svg', 'use');
-      icon.setAttribute('href', '#icon-light');
+      icon.setAttribute('href', command.nombre === 'ALTERNAR_SONIDO' ? '#icon-sound' : '#icon-light');
       symbol.append(icon);
       const label = this.document.createElement('span');
       label.textContent = commandLabel(command);
@@ -65,8 +65,8 @@ export class ControlView {
       button.addEventListener('click', () => onCommand(command.id_comando));
       container.append(button);
     }
-    if (!container.childElementCount) container.textContent = 'Luces no disponibles.';
-    for (const command of commands.filter(command => command.nombre !== light && command.nombre !== 'ALTERNAR_SONIDO' &&
+    if (!container.childElementCount) container.textContent = 'Sin luces ni sonido activos.';
+    for (const command of commands.filter(command => !auxiliaries.includes(command.nombre) &&
       !(leverAvailable && box.includes(command.nombre)))) {
       const button = action(commandLabel(command), () => onCommand(command.id_comando));
       button.dataset.commandId = command.id_comando;

@@ -38,7 +38,7 @@ La configuración `EXHIBITION_ASSIGNED_UNIT_IDS` permite ofrecer unidades concre
 - La DEMO 1 se carga si está activa. Elige el recorrido y mantén pulsado **Iniciar DEMO** hasta que se llene el botón. Los eventos de cada paso iluminan o mueven el control correspondiente. DETENER tiene prioridad sobre la secuencia.
 - Monitoreo consulta estado e historial por REST, recibe eventos por el mismo WSS y recupera datos cuando vuelve la conexión. El historial muestra hasta diez filas persistidas, en hora de Ciudad de México. Los pasos internos de DEMO actualizan el estado y quedan fuera del historial individual.
 - CONTROL y MONITOREO caben en la pantalla del teléfono y la laptop. En horizontal, la barra de acciones queda al costado en el teléfono. El historial se consulta por páginas cuando hace falta. Pulsa el icono junto a CONTROL / IoT para cambiar la paleta, incluida Rojo grafito.
-- Pantalla completa enfoca Control. Fausto.IA está en la barra de mandos, junto a Luces y Recorridos. Interpreta texto o voz y ejecuta el recorrido autorizado. Los cambios persistentes se gestionan en Administración. [Configuración de Fausto.IA](docs/README.md#faustoia-y-pantalla-completa).
+- Pantalla completa enfoca Control. Fausto.IA está en la barra de mandos, junto a Luces, Sonido y Recorridos. Interpreta texto o voz y ejecuta el recorrido autorizado. Los cambios persistentes se gestionan en Administración. [Configuración de Fausto.IA](docs/README.md#faustoia-y-pantalla-completa).
 
 ## Estructura
 
