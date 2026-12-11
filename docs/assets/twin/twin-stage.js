@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildTruck, poseTruck } from './truck-model.js';
+import { createTerrain } from './terrain.js';
 
 export function createTwinStage(viewport, onChange, onLoss) {
   const scene = new T.Scene();
@@ -19,22 +20,14 @@ export function createTwinStage(viewport, onChange, onLoss) {
   renderer.domElement.className = 'twin-canvas';
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
-  const floorGeometry = new T.PlaneGeometry(100, 100);
-  const floor = new T.Mesh(floorGeometry, new T.MeshBasicMaterial({ color: 0x2d3438 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -.014;
-  const shadow = new T.Mesh(floorGeometry, new T.ShadowMaterial({ color: 0x0d1219, opacity: .48 }));
-  shadow.rotation.x = floor.rotation.x;
+  const terrainOffset = new T.Vector2();
+  const terrain = createTerrain(terrainOffset);
+  const shadow = new T.Mesh(terrain.geometry, new T.ShadowMaterial({ color: 0x0d1219, opacity: .48 }));
+  shadow.rotation.x = terrain.rotation.x;
   shadow.position.y = -.011;
   shadow.receiveShadow = true;
-  scene.add(floor);
+  scene.add(terrain);
   if (!software) scene.add(shadow);
-  const grid = new T.GridHelper(40, 40, 0x566164, 0x363f42);
-  grid.position.y = -.007;
-  scene.add(grid);
-  const bay = new T.GridHelper(8, 4, 0x556060, 0x495356);
-  bay.position.y = -.004;
-  scene.add(bay);
 
   const sun = new T.DirectionalLight(0xffedd4, 2.65);
   sun.position.set(5, 10, 3);
@@ -55,6 +48,7 @@ export function createTwinStage(viewport, onChange, onLoss) {
     new T.MeshBasicMaterial({ color: 0x171b1e, opacity: .52, transparent: true, depthWrite: false }));
   if (software) {
     contact.rotation.x = -Math.PI / 2;
+    contact.position.y = -.009;
     contact.scale.set(2.57, 1.32, 1);
     scene.add(contact);
   }
@@ -68,9 +62,7 @@ export function createTwinStage(viewport, onChange, onLoss) {
   orbit.addEventListener('change', onChange);
 
   const from = new T.Vector3(6.6, 3.55, 8.9);
-  const translation = new T.Vector3();
-  let previousX = 0;
-  let previousZ = 0;
+  const driverOffset = new T.Vector3();
   let previousYaw = 0;
   let aspect = 1;
   let zoom = 1;
@@ -83,8 +75,8 @@ export function createTwinStage(viewport, onChange, onLoss) {
   function reset() {
     truck.bedPivot.visible = true;
     orbit.minDistance = 5.5;
-    orbit.target.set(previousX, 1.26, previousZ);
-    camera.position.copy(from).add(translation.set(previousX, 0, previousZ));
+    orbit.target.set(0, 1.26, 0);
+    camera.position.copy(from);
     zoom = 1;
     updateLens();
     orbit.update();
@@ -120,7 +112,7 @@ export function createTwinStage(viewport, onChange, onLoss) {
       orbit.minDistance = 3;
       const detail = truck.root.localToWorld(new T.Vector3(1.25, 2.17, .83));
       orbit.target.copy(detail);
-      camera.position.copy(detail).add(translation.set(1.25, .65, 3.9).applyAxisAngle(T.Object3D.DEFAULT_UP, previousYaw));
+      camera.position.copy(detail).add(driverOffset.set(1.25, .65, 3.9).applyAxisAngle(T.Object3D.DEFAULT_UP, previousYaw));
       zoom = Math.max(1.18, Math.min(1.7, 1.63 / aspect));
       updateLens();
       orbit.update();
@@ -137,17 +129,11 @@ export function createTwinStage(viewport, onChange, onLoss) {
       onChange();
     },
     render(pose) {
-      translation.set(pose.x - previousX, 0, pose.z - previousZ);
-      orbit.target.add(translation);
-      camera.position.add(translation);
-      previousX = pose.x;
-      previousZ = pose.z;
+      // Keep the truck, orbit and shadows near the origin during long runs.
+      terrainOffset.set(pose.x, pose.z);
       previousYaw = pose.yaw;
-      poseTruck(truck, pose);
-      if (software) {
-        contact.position.set(pose.x, -.009, pose.z);
-        contact.rotation.y = pose.yaw;
-      }
+      poseTruck(truck, pose, 0, 0);
+      if (software) contact.rotation.y = pose.yaw;
       renderer.render(scene, camera);
       return renderer.info.render.triangles;
     },

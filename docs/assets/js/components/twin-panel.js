@@ -1,4 +1,4 @@
-import { TwinMotion } from '../domain/twin-motion.js?v=pilot';
+import { TwinMotion } from '../domain/twin-motion.js?v=terrain';
 
 export class TwinPanel {
   constructor(document, options) {
@@ -68,7 +68,7 @@ export class TwinPanel {
     if (visible && this.get('driver').getAttribute('aria-pressed') === 'true' && this.root.parentElement.id === 'twin-floating') this.cameraDetail(false);
     if (visible && !this.stage && !this.loading && !this.stageFailed) {
       this.loading = true;
-      import('../../vendor/twin-stage.min.js?v=54-widget').then(({ createTwinStage }) => {
+      import('../../vendor/twin-stage.min.js?v=terrain').then(({ createTwinStage }) => {
         this.stage = createTwinStage(this.viewport, () => {
           this.get('loading').hidden = true;
           this.schedule();

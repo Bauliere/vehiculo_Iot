@@ -12,7 +12,7 @@ import { BoxLever } from './components/box-lever.js';
 import { Navigation } from './components/navigation.js';
 import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
-import { TwinPanel } from './components/twin-panel.js?v=final';
+import { TwinPanel } from './components/twin-panel.js?v=terrain';
 import { FloatingTwin } from './components/floating-twin.js?v=hands-1s';
 import { PilotPanel } from './components/pilot-panel.js?v=hands-1s';
 import { ControlFeedback } from './components/control-feedback.js';

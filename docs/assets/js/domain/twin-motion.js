@@ -154,8 +154,8 @@ export class TwinMotion {
     const [speed, turn, lift] = DRIVING[command];
     const pose = this.pose;
     const middle = pose.yaw + turn * delta / 2;
-    pose.x = Math.max(-5, Math.min(5, pose.x + Math.cos(middle) * speed * delta));
-    pose.z = Math.max(-5, Math.min(5, pose.z - Math.sin(middle) * speed * delta));
+    pose.x += Math.cos(middle) * speed * delta;
+    pose.z -= Math.sin(middle) * speed * delta;
     pose.yaw = (pose.yaw + turn * delta) % (2 * Math.PI);
     pose.steer = turn * .46;
     pose.leftWheel = (pose.leftWheel - (speed - turn * 1.1) * delta / .73) % (2 * Math.PI);

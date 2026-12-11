@@ -276,8 +276,8 @@ export function buildTruck({ recordCad = false } = {}) {
   return { root, bedPivot, pistons, wheels, materials };
 }
 
-export function poseTruck(truck, pose) {
-  truck.root.position.set(pose.x, 0, pose.z);
+export function poseTruck(truck, pose, x = pose.x, z = pose.z) {
+  truck.root.position.set(x, 0, z);
   truck.root.rotation.y = pose.yaw;
   truck.bedPivot.rotation.z = pose.bed;
   for (const { pivot, spin, front, side } of truck.wheels) {

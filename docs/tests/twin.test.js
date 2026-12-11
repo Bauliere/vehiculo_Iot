@@ -68,6 +68,20 @@ test('WSS valida unidad y catálogo, descarta repetidos y caduca el pulso indivi
   assert.equal(motion.job, null);
 });
 
+test('el desplazamiento puede superar el límite anterior y se conserva al parar', () => {
+  const motion = twin();
+  motion.simulate('AVANZAR', 0, true);
+  for (let now = 100; now <= 10000; now += 100) motion.advance(now);
+  assert.ok(motion.pose.x > 18);
+  motion.stop();
+  const parked = motion.pose.x;
+  motion.advance(11000);
+  assert.equal(motion.pose.x, parked);
+  motion.simulate('RETROCEDER', 11000, true);
+  for (let now = 11100; now <= 31000; now += 100) motion.advance(now);
+  assert.ok(motion.pose.x < -10);
+});
+
 test('empezar a seguir no reproduce eventos anteriores y DETENER tiene prioridad', () => {
   const motion = twin();
   assert.equal(motion.ingest(event(0), 0, base), false);
