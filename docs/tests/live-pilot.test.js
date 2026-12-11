@@ -114,3 +114,23 @@ test('la cámara habilita el mando tras un gesto neutral y un puño detiene de i
   panel.read(fist, 3220);
   assert.equal(panel.armed, false);
 });
+
+test('las dos palmas habilitan el mando cuando el móvil solo cuenta ocho dedos', () => {
+  const panel = Object.create(PilotPanel.prototype);
+  const calls = [];
+  const field = { textContent: '' };
+  Object.assign(panel, {
+    source: 'hands', lastReading: 0, camera: () => {},
+    get: () => field, render: () => {}, status: () => {},
+    actions: {
+      canDrive: () => true, onArm: () => calls.push('arm'),
+      send: command => { calls.push(command); return true; },
+    },
+  });
+  const palms = { command: 'ALTERNAR_SONIDO', text: '8 dedos', openPair: true };
+  for (let time = 100; time <= 1700; time += 400) panel.read(palms, time);
+  assert.deepEqual(calls, ['arm']);
+  const command = { command: 'AVANZAR', text: '1 dedo' };
+  for (let time = 1800; time <= 3000; time += 400) panel.read(command, time);
+  assert.deepEqual(calls, ['arm', 'AVANZAR']);
+});

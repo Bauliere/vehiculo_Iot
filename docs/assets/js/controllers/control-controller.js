@@ -2,6 +2,7 @@ import { commandLabel } from '../domain/catalog.js';
 
 const RELEASE_WAIT_MS = 200;
 const DRIVE_RENEW_MS = 350;
+const releasedWithoutMovement = Symbol('Mando de otra sesión');
 
 /** Coordina órdenes, DEMO y parada. Un resultado antiguo nunca cambia la acción actual. */
 export class ControlController {
@@ -15,6 +16,7 @@ export class ControlController {
     this.stopPromise = null;
     this.expediteStop = null;
     this.keepGestureDuringStop = false;
+    this.stopRelease = false;
     this.demoId = null;
     this.selectedDemoId = null;
     this.intent = null;
@@ -100,6 +102,10 @@ export class ControlController {
       if (revision === this.revision) {
         this.clearHeldDirection();
         this.pending = null;
+        if (this.api.commercial && error.status === 409) {
+          this.state.update({ commandId: null });
+          this.onNeutral();
+        }
         this.error(error);
         // Un timeout no demuestra que el servidor haya descartado el POST.
         if (!error.status || error.status >= 500) {
@@ -183,9 +189,13 @@ export class ControlController {
     if (!this.stopPromise) this.keepGestureDuringStop = keepGesture;
     else if (!keepGesture) this.keepGestureDuringStop = false;
     if (this.stopPromise) {
-      if (!release) this.expediteStop?.();
+      if (!release) {
+        this.stopRelease = false;
+        this.expediteStop?.();
+      }
       return this.stopPromise;
     }
+    this.stopRelease = release && this.api.sharedControl;
     if (!this.api.hasKey()) { this.error(new Error('No hay sesión de control para solicitar DETENER.')); return Promise.resolve(false); }
     const command = this.catalog.direction('stop');
     if (!command) { this.error(new Error('No se encontró DETENER en el catálogo. Vuelve a comprobar la conexión.')); return Promise.resolve(false); }
@@ -199,8 +209,13 @@ export class ControlController {
       catch (error) { if (error.status !== 404 && error.status !== 409) throw error; }
     };
     const sendStop = async () => {
-      try { return await this.api.move(this.vehicleId, command.id_comando); }
+      const release = this.stopRelease;
+      try { return await this.api.move(this.vehicleId, command.id_comando, { release }); }
       catch (error) {
+        if (release && error.status === 409 && error.message === 'Esta sesión no tiene un movimiento que soltar.') {
+          if (revision !== this.revision || this.stopRelease) return releasedWithoutMovement;
+          return this.api.move(this.vehicleId, command.id_comando);
+        }
         if (error.status !== 409 || !(this.demoId || demoId || this.selectedDemoId)) throw error;
         if (revision !== this.revision) throw error;
         await cancel(this.demoId || demoId || this.selectedDemoId);
@@ -218,7 +233,7 @@ export class ControlController {
       let result;
       let failure;
       try {
-        await cancel(this.demoId || demoId);
+        if (!this.stopRelease) await cancel(this.demoId || demoId);
         if (revision !== this.revision) return false;
         result = await sendStop();
       } catch (error) { failure = error; }
@@ -228,7 +243,7 @@ export class ControlController {
         await preceding.catch(() => {});
         if (revision !== this.revision) return false;
         try {
-          await cancel(this.demoId || demoId);
+          if (!this.stopRelease) await cancel(this.demoId || demoId);
           if (revision !== this.revision) return false;
           result = await sendStop();
           failure = null;
@@ -236,11 +251,13 @@ export class ControlController {
         catch (error) { failure = error; }
       }
       if (failure) throw failure;
-      this.validateMovement(result, command);
+      const stopped = result !== releasedWithoutMovement;
+      if (stopped) this.validateMovement(result, command);
       if (revision === this.revision) {
         this.demoId = null;
-        this.state.update({ phase: 'idle', authError: null, authValidated: true, commandId: null, demoId: null, demoProgress: demoId ? 'DEMO detenida. Puedes iniciar otro recorrido.' : '', http: 'DETENER aceptado · HTTP 200',
-          message: 'DETENER aceptado por la API.', tone: 'success' });
+        this.state.update({ phase: 'idle', authError: null, authValidated: true, commandId: null, demoId: null, demoProgress: demoId ? 'DEMO detenida. Puedes iniciar otro recorrido.' : '',
+          http: stopped ? 'DETENER aceptado · HTTP 200' : 'Mando liberado',
+          message: stopped ? 'DETENER aceptado por la API.' : 'Esta sesión ya no tiene el mando.', tone: 'success' });
       }
       return true;
     })().catch(error => {
@@ -257,6 +274,7 @@ export class ControlController {
     }).finally(() => {
       if (this.stopPromise !== stopOperation) return;
       this.stopPromise = null;
+      this.stopRelease = false;
       this.keepGestureDuringStop = false;
       if (this.pending) void this.drain();
     });
@@ -312,7 +330,9 @@ export class ControlController {
   }
 
   connectionLost() {
-    if (this.heldDirection || this.pending || this.inFlight || this.demoId || this.state.value.commandId) void this.stop();
+    if (this.heldDirection || this.pending || this.inFlight || this.demoId || this.state.value.commandId) {
+      void this.stop({ release: this.api.sharedControl === true });
+    }
   }
 
   deviceDisconnected() {

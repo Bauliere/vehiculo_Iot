@@ -106,7 +106,7 @@ async def move(request: Request, id_vehiculo: IdPath, body: MovementInput, chann
     actor = getattr(request.state, "commercial_actor", None)
     if actor:
         return await runtime.commercial.move(actor, id_vehiculo, channel,
-                                             body.id_comando, body.origen)
+                                             body.id_comando, body.origen, release=body.liberar_mando)
     return await runtime.control.move(id_vehiculo, body.id_comando, body.origen)
 
 

@@ -1,11 +1,11 @@
 import { commandLabel } from '../domain/catalog.js';
 import { TiltInput } from '../pilot/tilt-input.js?v=tilt-aux';
-import { tuning } from '../pilot/config.js?v=hands-1s';
+import { tuning } from '../pilot/config.js?v=shared';
 
 const auxiliaries = { lights: 'ALTERNAR_LUCES', sound: 'ALTERNAR_SONIDO' };
 const oneShot = new Set(Object.values(auxiliaries));
 const write = (element, text) => { if (element.textContent !== text) element.textContent = text; };
-const handNeutral = 'Muestra un puño o al menos nueve dedos para habilitar.';
+const handNeutral = 'Muestra un puño cerrado o ambas palmas abiertas para habilitar.';
 
 export class PilotPanel {
   constructor(document, actions) {
@@ -170,7 +170,7 @@ export class PilotPanel {
     this.get('camera-frame').hidden = false;
     this.render();
     try {
-      const { openHandCamera, HandEffects } = await import('../pilot/hand-camera.js?v=counts');
+      const { openHandCamera, HandEffects } = await import('../pilot/hand-camera.js?v=shared');
       if (!current()) return;
       if (HandEffects && !this.effects) {
         this.effects = new HandEffects(this.get('video'), this.get('effects-canvas'), this.get('effect-name'));
@@ -276,14 +276,19 @@ export class PilotPanel {
     }
     this.lastReading = now;
     const previousNeutral = this.neutralReady;
-    this.neutralSince = reading.neutral ? this.neutralSince ?? now : null;
+    const openingPalms = hands && !this.armed && reading.openPair;
+    this.neutralSince = reading.neutral || openingPalms ? this.neutralSince ?? now : null;
     this.neutralReady = this.neutralSince !== null && now - this.neutralSince >= tuning.neutralMs;
     write(this.get('measurement'), reading.text);
-    const command = reading.command ?? null;
+    let command = reading.command ?? null;
     if (hands) this.lastHandCommand = command;
     else this.updatePhone(reading.angles);
     if (command !== 'DETENER') this.ignoreInitialFist = false;
-    if (hands && this.camera && !this.handPaused && !this.armed && this.neutralReady) this.arm();
+    if (hands && this.camera && !this.handPaused && !this.armed && this.neutralReady) {
+      if (this.arm()) this.openPairGate = Boolean(openingPalms && !reading.neutral);
+      else this.status('La cámara te detecta. Espera la conexión de la unidad.');
+    }
+    if (this.openPairGate && reading.openPair) command = null;
     if (this.armed && (reading.conflict || (command === 'DETENER' && !this.ignoreInitialFist))) {
       this.halt(reading.conflict ? 'Inclinación diagonal. Vuelve a neutral y rearma.' : 'Detenido con cero dedos.', command === 'DETENER');
       return;
@@ -299,7 +304,10 @@ export class PilotPanel {
     const elapsed = Math.max(0, now - this.candidateAt);
     const pending = this.armed && command && command !== 'DETENER' && !this.dispatched;
     if (hands) this.confirmProgress(pending ? elapsed : 0, pending ? command : null);
-    if (pending && elapsed >= duration) this.dispatch(command, !oneShot.has(command));
+    if (pending && elapsed >= duration) {
+      this.openPairGate = false;
+      this.dispatch(command, !oneShot.has(command));
+    }
     if (previousNeutral !== this.neutralReady) this.render();
   }
 
@@ -337,6 +345,7 @@ export class PilotPanel {
     if (this.source === 'hands') {
       this.neutralSince = null;
       this.neutralReady = false;
+      this.openPairGate = false;
     }
     this.confirmProgress(0, null);
     if (armed && (held || explicit)) this.actions.stop(explicit);

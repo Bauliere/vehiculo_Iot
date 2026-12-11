@@ -1,6 +1,6 @@
 export { HandEffects } from './hand-effects.js';
 import { describe } from './hand-geometry.js?v=counts';
-import { fingerGesture } from './finger-gestures.js?v=counts';
+import { fingerGesture } from './finger-gestures.js?v=shared';
 
 const media = name => new URL('../../vendor/hand-tracking/' + name, import.meta.url).href;
 
@@ -56,7 +56,13 @@ async function workerDetector(signal) {
     }
     const { connections } = await reply(() => worker.postMessage({ type: 'start' }));
     return { connections, close, async read(video, time) {
-      const bitmap = await createImageBitmap(video);
+      const scale = Math.min(1, 420 / Math.max(video.videoWidth, video.videoHeight));
+      const bitmap = scale < 1
+        ? await createImageBitmap(video, {
+          resizeWidth: Math.round(video.videoWidth * scale),
+          resizeHeight: Math.round(video.videoHeight * scale),
+        }).catch(() => createImageBitmap(video))
+        : await createImageBitmap(video);
       if (closed) { bitmap.close(); return []; }
       const { hands } = await reply(() => worker.postMessage({ type: 'frame', bitmap, time }, [bitmap]));
       return hands;
@@ -90,7 +96,7 @@ function draw(context, hands, connections) {
 
 export async function openHandCamera(video, canvas, onReading, signal) {
   const stream = await navigator.mediaDevices.getUserMedia({ video: {
-    facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 },
+    facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 },
   }, audio: false });
   let detector;
   let frame;

@@ -59,6 +59,36 @@ test('mantener el joystick renueva la dirección sin solapar solicitudes y suelt
   t.mock.timers.tick(1000);
   assert.deepEqual(calls, ['move:1', 'move:1', 'move:9']);
 });
+test('soltar un mando rechazado por conflicto no detiene el movimiento ajeno', async () => {
+  let attempts = 0;
+  const { control, state } = setup({
+    commercial: true,
+    move: async () => {
+      attempts++;
+      throw Object.assign(new Error('Otra sesión está moviendo la unidad.'), { status: 409 });
+    },
+  });
+  await control.requestDirection('forward');
+  await control.releaseControl();
+  assert.equal(attempts, 1);
+  assert.equal(state.value.commandId, null);
+});
+test('soltar un mando que ya tomó otra sesión no se convierte en una parada prioritaria', async () => {
+  const options = [];
+  const { control, state } = setup({
+    commercial: true, sharedControl: true,
+    move: async (v, command, flags) => {
+      if (command !== 9) return { id_vehiculo: v, id_comando: command };
+      options.push(flags);
+      throw Object.assign(new Error('Esta sesión no tiene un movimiento que soltar.'), { status: 409 });
+    },
+  });
+  await control.requestDirection('forward');
+  await control.releaseControl();
+  assert.deepEqual(options, [{ release: true }]);
+  assert.equal(state.value.commandId, null);
+  assert.equal(state.value.phase, 'idle');
+});
 test('perder la conexión cancela la dirección sostenida antes de recuperar el control', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { control, calls } = setup();

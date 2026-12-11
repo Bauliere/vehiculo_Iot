@@ -16,6 +16,7 @@ from app.services.exhibition_store import ExhibitionStore
 from app.websocket.websocket_manager import event
 
 logger = logging.getLogger(__name__)
+SHARED_CONTROL_PULSE_SECONDS = 0.65
 
 
 @dataclass
@@ -26,6 +27,7 @@ class Channel:
     socket: object
     expires: datetime
     last_command: float = float("-inf")
+    command_until: float = float("-inf")
 
 
 class CommercialService:
@@ -93,13 +95,22 @@ class CommercialService:
             raise ApiError(409, "Conecta el canal WSS de esta pestaña antes de enviar órdenes.")
         return channel
 
+    def shares_control(self, actor):
+        buyer_id = self.runtime.settings.shared_control_buyer_id
+        return buyer_id is not None and actor.role == "usuario" and actor.account_id == buyer_id
+
     def claim(self, actor, vehicle_id, channel_id):
         self.require_connected(vehicle_id)
         if actor.role != "invitado" and vehicle_id in self.reservations:
             raise ApiError(409, "La unidad tiene una reserva de invitado activa.")
         channel = self.control_channel(actor, vehicle_id, channel_id)
-        if self.operators.get(vehicle_id, channel_id) != channel_id:
-            raise ApiError(409, "Otra pestaña tiene el mando de esta unidad.")
+        operator_id = self.operators.get(vehicle_id, channel_id)
+        if operator_id != channel_id:
+            operator = self.channels.get(operator_id)
+            if not (self.shares_control(actor) and operator and self.shares_control(operator.actor)):
+                raise ApiError(409, "Otra pestaña tiene el mando de esta unidad.")
+            if vehicle_id in self.runtime.demos.runs or time.monotonic() < operator.command_until:
+                raise ApiError(409, "Otra sesión está moviendo la unidad. Suelta el mando y vuelve a intentarlo.")
         self.operators[vehicle_id] = channel_id
         return channel
 
@@ -128,15 +139,22 @@ class CommercialService:
             logger.warning("Detención pendiente para la unidad %s.", vehicle_id)
             return False
 
-    async def move(self, actor, vehicle_id, channel_id, command_id, origin, *, min_interval=0.05):
+    async def move(self, actor, vehicle_id, channel_id, command_id, origin, *, min_interval=0.05, release=False):
         commands = await run_db(self.runtime.catalog.commands, vehicle_id)
         command = next((row for row in commands if row["id_comando"] == command_id and row["activo"]), None)
         if not command:
             raise ApiError(404, "El comando activo no pertenece a esta unidad.")
         if command["nombre"].strip().upper() == "DETENER":
+            if release and self.shares_control(actor):
+                self.control_channel(actor, vehicle_id, channel_id)
+                if self.operators.get(vehicle_id) != channel_id:
+                    raise ApiError(409, "Esta sesión no tiene un movimiento que soltar.")
             if vehicle_id in self.runtime.demos.runs:
                 await self.stop(vehicle_id)
             result = await self.runtime.control.move(vehicle_id, command_id, origin)
+            operator = self.channels.get(self.operators.get(vehicle_id))
+            if operator and self.shares_control(operator.actor):
+                operator.command_until = float("-inf")
             was_pending = vehicle_id in self.pending_stops
             self.pending_stops.discard(vehicle_id)
             if was_pending and vehicle_id in self.devices:
@@ -146,7 +164,9 @@ class CommercialService:
         if time.monotonic() - channel.last_command < min_interval:
             raise ApiError(429, "Espera antes de enviar otra orden.")
         channel.last_command = time.monotonic()
-        return await self.runtime.control.move(vehicle_id, command_id, origin)
+        result = await self.runtime.control.move(vehicle_id, command_id, origin)
+        channel.command_until = time.monotonic() + SHARED_CONTROL_PULSE_SECONDS
+        return result
 
     def start_demo(self, actor, vehicle_id, channel_id, demo_id):
         self.claim(actor, vehicle_id, channel_id)
@@ -273,6 +293,7 @@ class CommercialService:
                 await self.manager.enviar(vehicle_id, websocket, self.initial_event(vehicle_id, state))
             await self.manager.enviar(vehicle_id, websocket, event(
                 "canal_control", vehicle_id, canal=channel_id,
+                control_compartido=self.shares_control(actor),
                 dispositivo=vehicle_id in self.devices and vehicle_id not in self.pending_stops,
                 reserva_invitado=vehicle_id in self.reservations))
             if auxiliary_state := self.auxiliary_states.get(vehicle_id):

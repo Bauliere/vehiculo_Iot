@@ -17,7 +17,7 @@ test('una o dos manos comparten el conteo sin depender de la lateralidad', () =>
   assert.equal(fingerGesture([hand('Right', closed, false, true)]).command, 'DETENER');
   assert.equal(fingerGesture([hand('Left', open), hand('Left', [true, true, false, false])]).command, 'BAJAR_CAJA');
   assert.deepEqual(fingerGesture([hand('Left', open, true), hand('Right', open, true)]),
-    { count: 10, neutral: true, command: null });
+    { count: 10, openPair: true, neutral: true, command: null });
   assert.equal(fingerGesture([hand('Left', open), hand('Right', [true, true, true, false])]).command, 'ALTERNAR_LUCES');
   assert.equal(fingerGesture([hand('Left', closed, false, true), hand('Right', closed, false, true)]).command, 'DETENER');
 });

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     public_control_enabled: bool = False
     public_control_vehicle_id: int = Field(default=1, ge=1, le=2_147_483_647)
     commercial_enabled: bool = False
+    shared_control_buyer_id: int | None = Field(default=None, ge=1, le=2_147_483_647)
     exhibition_enabled: bool = False
     exhibition_assigned_unit_ids: str = Field(default="", pattern=r"^(?:[1-9][0-9]{0,9}(?:,[1-9][0-9]{0,9})*)?$")
     gemini_api_key: SecretStr = SecretStr("")

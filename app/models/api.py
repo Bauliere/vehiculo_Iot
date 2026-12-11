@@ -60,6 +60,7 @@ class DemoMovementInput(InputModel):
 class MovementInput(InputModel):
     id_comando: PositiveId
     origen: Literal["MANUAL", "POSTMAN", "API"] = "POSTMAN"
+    liberar_mando: bool = False
 
 
 class Vehicle(BaseModel):

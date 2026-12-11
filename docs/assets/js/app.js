@@ -1,10 +1,10 @@
 import { CONFIG, socketUrl } from './config.js';
-import { ApiClient } from './services/api-client.js';
+import { ApiClient } from './services/api-client.js?v=shared';
 import { SocketClient } from './services/socket-client.js';
 import { HealthService } from './services/health-service.js';
 import { Catalog } from './domain/catalog.js';
 import { ControlState } from './state/control-state.js';
-import { ControlController } from './controllers/control-controller.js';
+import { ControlController } from './controllers/control-controller.js?v=shared';
 import { ControlView } from './components/control-view.js?v=sound';
 import { Joystick } from './components/joystick.js';
 import { ThemeManager } from './components/theme-manager.js';
@@ -14,7 +14,7 @@ import { MonitorController } from './controllers/monitor-controller.js';
 import { MonitorView } from './components/monitor-view.js';
 import { TwinPanel } from './components/twin-panel.js?v=terrain';
 import { FloatingTwin } from './components/floating-twin.js?v=hands-1s';
-import { PilotPanel } from './components/pilot-panel.js?v=tilt-aux';
+import { PilotPanel } from './components/pilot-panel.js?v=shared';
 import { ControlFeedback } from './components/control-feedback.js';
 import { bindHoldGesture, HOLD_ACTION_MS } from './components/hold-gesture.js';
 import { PilotFullscreen } from './components/fullscreen.js';
@@ -438,6 +438,7 @@ class ControlApplication {
         this.twin.handleEvent(event);
         if (event.tipo === 'canal_control') {
           this.api.channelId = typeof event.canal === 'string' ? event.canal : '';
+          this.api.sharedControl = event.control_compartido === true;
           this.deviceConnected = event.dispositivo === true;
           this.guestReservation = !guest && event.reserva_invitado === true;
           if (guest) guest.ready = true;

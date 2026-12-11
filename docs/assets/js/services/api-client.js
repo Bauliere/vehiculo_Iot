@@ -14,6 +14,7 @@ export class ApiClient {
     this.sessionExpiry = 0;
     this.sessionPromise = null;
     this.commercial = false;
+    this.sharedControl = false;
     this.channelId = '';
   }
 
@@ -33,6 +34,7 @@ export class ApiClient {
   setAccount(token = '') {
     this.commercial = true;
     this.#accountToken = token;
+    this.sharedControl = false;
     this.channelId = '';
   }
 
@@ -149,10 +151,11 @@ export class ApiClient {
   getDemoSteps(vehicleId, demoId, options) {
     return this.request(`${this.demoPath(vehicleId, demoId)}/movimientos`, options);
   }
-  move(vehicleId, commandId, { signal } = {}) {
+  move(vehicleId, commandId, { signal, release = false } = {}) {
     return this.request(`${this.vehiclePath(vehicleId)}/movimientos`, {
       method: 'POST', authorized: true, signal,
-      body: { id_comando: requireId(commandId, 'ID del comando'), origen: 'API' },
+      body: { id_comando: requireId(commandId, 'ID del comando'), origen: 'API',
+        ...(this.sharedControl && release ? { liberar_mando: true } : {}) },
     });
   }
   startDemo(vehicleId, demoId, { signal } = {}) {
